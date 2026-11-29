@@ -85,6 +85,19 @@
     let marqueeStartTimeout = null;
     let displayCycleTimeout = null;
 
+    const FADE_MS = 500;
+
+    /**
+     * 對齊下一個整分，並提前淡出時間，讓新內容在整分時出現。
+     * 不用固定 60 秒，避免每次 setTimeout 的誤差累積成與時鐘脫節。
+     */
+    function scheduleAtNextMinute(callback) {
+        clearTimeout(displayCycleTimeout);
+        let delay = 60000 - (Date.now() % 60000) - FADE_MS;
+        if (delay < 0) delay += 60000;
+        displayCycleTimeout = setTimeout(callback, delay);
+    }
+
     function TimeCount(NTime) {
         /**
          * NTime 結束時間 格式->2023/2/10
@@ -159,10 +172,9 @@
         clearTimeout(marqueeStartTimeout);
         marqueeStartTimeout = setTimeout(() => {
             ShowMarquee();
-        }, 500);
+        }, FADE_MS);
 
-        clearTimeout(displayCycleTimeout);
-        displayCycleTimeout = setTimeout(SwitchToTime, 60000);
+        scheduleAtNextMinute(SwitchToTime);
     }
 
     function SwitchToTime() {
@@ -181,15 +193,14 @@
         marqueeStartTimeout = setTimeout(() => {
             timeEl.classList.remove('hidden');
             ShowTime();
-        }, 500);
+        }, FADE_MS);
 
-        clearTimeout(displayCycleTimeout);
-        displayCycleTimeout = setTimeout(SwitchToMarquee, 60000);
+        scheduleAtNextMinute(SwitchToMarquee);
     }
 
     function InitDisplay() {
         ShowTime();
-        setTimeout(SwitchToMarquee, 60000);
+        scheduleAtNextMinute(SwitchToMarquee);
     }
 </script>
 
