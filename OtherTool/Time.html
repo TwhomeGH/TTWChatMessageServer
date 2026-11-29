@@ -21,11 +21,13 @@
         /* 根據寬高自適應，取較小值避免溢出 */
         line-height: 1.2em;
         text-align: left;
+        font-variant-numeric: tabular-nums;
         transition: opacity 0.5s ease;
     }
 
     #Marquee {
-        font-size: 4vw;
+        /* 上限 80px：避免長訊息在高解析度形成超過 GPU 常見 8192px 上限的圖層。 */
+        font-size: clamp(32px, 4vw, 80px);
         line-height: 1.5em;
         text-align: center;
         white-space: nowrap;
@@ -42,13 +44,25 @@
 
     #MarqueeContent {
         display: inline-block;
-        padding-left: 100%;
         animation: marquee 20s linear infinite;
+        /* 只在跑馬燈顯示時才讓動畫跑，避免時間頁期間仍持續消耗 compositor。 */
+        animation-play-state: paused;
+        backface-visibility: hidden;
+    }
+
+    #Marquee.visible #MarqueeContent {
+        animation-play-state: running;
+        will-change: transform;
+    }
+
+    /* 換下一則訊息時重置動畫，避免從上一則的半途位置突然跳回。 */
+    #MarqueeContent.is-reset {
+        animation: none;
     }
 
     @keyframes marquee {
-        0% { transform: translateX(0); }
-        100% { transform: translateX(-100%); }
+        0% { transform: translate3d(100vw, 0, 0); }
+        100% { transform: translate3d(-100%, 0, 0); }
     }
 
     #Time.hidden {
@@ -59,14 +73,17 @@
 <script language="JavaScript" type="text/javascript">
 
     const MARQUEE_MESSAGES = [
-        "如果主播長時間靜止 如果直播畫面沒有卡住要嘛就是去上廁所或者睡著了",
-        "松鼠推流 ReplyKIT 適用於iOS端的推流應用！"
+        "目前兼顧居家長者照護與個人研究開發，可能需不定時處理居家及臨時照護需求。現階段工作以兼職、彈性安排為主，工作時段需考量雙方可配合的時間窗口及既定就醫行程。",
+        "如果主播長時間靜止，如果直播畫面沒有卡住，要嘛就是去上廁所或者睡著了",
+        "松鼠推流 ReplyKIT — 基於 Apple ReplayKit 框架自主開發的 iOS 推流應用！"
     ];
 
     let isShowingMarquee = false;
     let marqueeIndex = 0;
     let showTimeTimeout = null;
     let marqueeSwitchTimeout = null;
+    let marqueeStartTimeout = null;
+    let displayCycleTimeout = null;
 
     function TimeCount(NTime) {
         /**
@@ -97,18 +114,15 @@
             "週三", "週四", "週五", "週六"
         ];
         let Time = document.getElementById('Time');
+        const text = `目前時間：${NowDate.toLocaleString()}🍫${DayNames[D]}`;
 
-        let TimeSet = new Date('2024/7/9')
-        let CountDown_Time = TimeCount(TimeSet)
-
-        Display = [
-            `目前時間：${NowDate.toLocaleString()}🍫${DayNames[D]}`
-        ]
-
-        Time.innerHTML = Display.join("");
+        // 只在一秒真正變動時寫 DOM；原本每 10ms 設 innerHTML 會持續觸發重排。
+        if (Time.textContent !== text) Time.textContent = text;
         Time.classList.remove("hidden");
 
-        showTimeTimeout = setTimeout(ShowTime, 10);
+        // 對齊下一個整秒，避免 10ms 高頻計時器。
+        const delay = 1000 - (Date.now() % 1000);
+        showTimeTimeout = setTimeout(ShowTime, Math.max(50, delay));
     }
 
     function ShowMarquee() {
@@ -116,12 +130,17 @@
 
         const marquee = document.getElementById('Marquee');
         const marqueeContent = document.getElementById('MarqueeContent');
-        
+
+        // 重置動畫，讓每一則都從右側重新進場，而不是從上一則的半途位置跳回。
+        marqueeContent.classList.add('is-reset');
         marqueeContent.textContent = MARQUEE_MESSAGES[marqueeIndex];
+        void marqueeContent.offsetWidth;
+        marqueeContent.classList.remove('is-reset');
         marquee.classList.add('visible');
 
         marqueeIndex = (marqueeIndex + 1) % MARQUEE_MESSAGES.length;
 
+        clearTimeout(marqueeSwitchTimeout);
         marqueeSwitchTimeout = setTimeout(ShowMarquee, 60000);
     }
 
@@ -137,11 +156,13 @@
             showTimeTimeout = null;
         }
 
-        setTimeout(() => {
+        clearTimeout(marqueeStartTimeout);
+        marqueeStartTimeout = setTimeout(() => {
             ShowMarquee();
         }, 500);
 
-        setTimeout(SwitchToTime, 60000);
+        clearTimeout(displayCycleTimeout);
+        displayCycleTimeout = setTimeout(SwitchToTime, 60000);
     }
 
     function SwitchToTime() {
@@ -156,12 +177,14 @@
             marqueeSwitchTimeout = null;
         }
 
-        setTimeout(() => {
+        clearTimeout(marqueeStartTimeout);
+        marqueeStartTimeout = setTimeout(() => {
             timeEl.classList.remove('hidden');
             ShowTime();
         }, 500);
 
-        setTimeout(SwitchToMarquee, 60000);
+        clearTimeout(displayCycleTimeout);
+        displayCycleTimeout = setTimeout(SwitchToMarquee, 60000);
     }
 
     function InitDisplay() {

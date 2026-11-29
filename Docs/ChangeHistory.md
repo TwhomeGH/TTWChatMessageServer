@@ -1,5 +1,34 @@
 # ChangeHistory
 
+## 2026.11.29 Time.html 跑馬燈更新與動畫流暢度
+
+**類型**: 修正 · **檔案**: `OtherTool/Time.html`
+
+### 原因
+
+時間頁的 `ShowTime()` 每 10ms 設定一次 `innerHTML`，即使文字只按秒變動也會持續觸發 DOM 重建與版面重排；跑馬燈動畫在時間頁期間仍持續執行，且每次換訊息沒有重置，容易在低效能或高解析度環境看起來卡頓。
+
+### 修改
+
+- 時間改用 `textContent`，只在整秒變動時更新，並用 `tabular-nums` 避免數字寬度跳動。
+- 對齊下一個整秒排程，不再使用 10ms 高頻計時器。
+- 跑馬燈只在 `.visible` 時執行 `animation-play-state: running`；時間頁期間暫停動畫。
+- 動畫改用 `translate3d`、`will-change: transform`，換訊息時重置動畫，讓每則都從右側重新進場。
+- 移除 `padding-left: 100%`，改由 `translate3d(100vw)` 進場；長訊息不再把空白 padding 算進圖層寬度。
+- 跑馬燈字級加上 `clamp(32px, 4vw, 80px)`，避免 2560／4K 時單一長文字圖層超過 GPU 常見 8192px 上限。
+- 清除切換計時器，避免重複排程堆疊。
+
+### 驗證
+
+以 Puppeteer 載入 `OtherTool/Time.html`：
+
+- 時間頁 2 秒內 DOM mutation：182 → 2
+- 時間頁與跑馬燈皆維持約 60fps，最大 frame delta 約 17ms
+- 跑馬燈文字圖層寬度：1920 約 5914px、2560／3840 約 6160px（原本 1920 含 padding 為 7834px，高解析度會更大）
+- 頁面載入與切換沒有 JavaScript page error
+
+---
+
 ## 2026.11.27 CI action 升級至 Node 24 runtime
 
 **類型**: 修正 · **檔案**: `.github/workflows/core-tests.yml`、`.github/workflows/pages.yml`、`Docs/CI.md`
