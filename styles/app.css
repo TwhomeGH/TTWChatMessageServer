@@ -121,6 +121,52 @@
 .console-panel { height: calc(100dvh - 32px); min-height: 360px; padding: clamp(12px, 2vw, 24px); }
 .console-panel pre { min-height: 0; overflow-wrap: anywhere; }
 .console-nav a { display: flex; align-items: center; justify-content: center; min-width: 0; text-align: center; }
+.console-nav-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+  cursor: pointer;
+}
+.console-nav-caret { transition: transform .15s ease; }
+.console-nav-toggle.is-open .console-nav-caret { transform: rotate(180deg); }
+.console-nav-more { display: none; grid-column: 1 / -1; }
+.console-nav-more.is-open {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  /* 展開後仍保留日誌區；選單在自己的區域內捲動。 */
+  max-height: min(30dvh, 320px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #4b5563 transparent;
+  overscroll-behavior: contain;
+}
+.console-nav-more.is-open::-webkit-scrollbar { width: 6px; }
+.console-nav-more.is-open::-webkit-scrollbar-thumb { background: #4b5563; border-radius: 999px; }
+.console-nav-more.is-open::-webkit-scrollbar-track { background: transparent; }
+.console-nav-group {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.console-nav-group-title {
+  grid-column: 1 / -1;
+  margin: 4px 2px 0;
+  color: #9ca3af;
+  font-size: 11px;
+  font-weight: 650;
+}
+@media (min-width: 1024px) {
+  .console-nav-toggle { display: none; }
+  .console-nav-more { display: contents; }
+  .console-nav-group { display: contents; }
+  .console-nav-group-title { display: none; }
+  /* 手機把語言放在收合按鈕旁；桌面移到所有功能之後。 */
+  .console-nav-lang { order: 99; }
+}
 .app-ui pre { tab-size: 4; }
 @media (max-width: 640px) {
   .app-ui { padding: 12px; }

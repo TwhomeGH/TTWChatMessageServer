@@ -26,6 +26,21 @@
     const clearEl = document.getElementById('logClear');
     const countEl = document.getElementById('logCount');
     const statusEl = document.getElementById('logStatus');
+    const navToggle = document.getElementById('consoleNavToggle');
+    const navMore = document.getElementById('consoleNavMore');
+
+    // 手機／窄視窗把次要功能收進「更多功能」；桌面由 CSS 直接展開全部連結。
+    if (navToggle && navMore) {
+        const setOpen = open => {
+            navMore.classList.toggle('is-open', open);
+            navToggle.classList.toggle('is-open', open);
+            navToggle.setAttribute('aria-expanded', String(open));
+        };
+        navToggle.addEventListener('click', () => setOpen(navToggle.getAttribute('aria-expanded') !== 'true'));
+        document.addEventListener('keydown', event => {
+            if (event.key === 'Escape' && navMore.classList.contains('is-open')) setOpen(false);
+        });
+    }
 
     const state = {
         entries: [],

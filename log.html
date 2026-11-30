@@ -11,22 +11,47 @@
   <div class="bg-gray-800 rounded-lg shadow-lg console-panel w-full flex flex-col">
     <div class="flex items-center justify-between mb-4 flex-wrap gap-2">
       <h1 class="text-xl font-bold text-green-400" data-i18n="console.title">系統日誌 Console</h1>
-      <nav class="console-nav grid grid-cols-2 gap-2 text-sm w-full sm:flex sm:w-auto sm:flex-wrap">
+      <nav class="console-nav grid grid-cols-2 gap-2 text-sm w-full lg:flex lg:w-auto lg:flex-wrap" aria-label="功能選單">
+        <!-- 常用功能；其餘收進「更多功能」，避免手機與窄視窗被選單吃滿。 -->
         <a href="/runtime" class="bg-gray-700 text-gray-200 px-3 py-1.5 rounded-lg" data-i18n="nav.runtime">▶ 運行狀態</a>
-        <a href="/browser" class="bg-gray-700 text-gray-200 px-3 py-1.5 rounded-lg" data-i18n="nav.browser">🌐 專用瀏覽器</a>
-        <a href="/emoji" class="bg-gray-700 text-gray-200 px-3 py-1.5 rounded-lg" data-i18n="nav.emoji">😀 表情映射</a>
-        <a href="/logs" class="bg-gray-700 text-gray-200 px-3 py-1.5 rounded-lg hover:bg-gray-600 transition" data-i18n="nav.logs">🔎 日誌搜尋</a>
-        <a href="/logViewer" class="bg-gray-700 text-gray-200 px-3 py-1.5 rounded-lg hover:bg-gray-600 transition" data-i18n="nav.logViewer">📋 日誌檔案</a>
-        <a href="/config" class="bg-gray-700 text-gray-200 px-3 py-1.5 rounded-lg hover:bg-gray-600 transition" data-i18n="nav.config">⚙️ 設定</a>
-        <a href="/sponsor" class="bg-gray-700 text-gray-200 px-3 py-1.5 rounded-lg hover:bg-gray-600 transition" data-i18n="nav.sponsor">📢 贊助廣告</a>
-        <a href="/diagnostics" class="bg-gray-700 text-gray-200 px-3 py-1.5 rounded-lg hover:bg-gray-600 transition" data-i18n="nav.diagnostics">🩺 診斷</a>
-        <a href="/keyword" class="bg-gray-700 text-gray-200 px-3 py-1.5 rounded-lg hover:bg-gray-600 transition" data-i18n="nav.keyword">📊 關鍵字</a>
-        <a href="/clips" class="bg-gray-700 text-gray-200 px-3 py-1.5 rounded-lg hover:bg-gray-600 transition" data-i18n="nav.clips">🎬 剪輯</a>
-        <a href="/autoclip" class="bg-gray-700 text-gray-200 px-3 py-1.5 rounded-lg hover:bg-gray-600 transition" data-i18n="nav.autoclip">📈 剪輯分析</a>
-        <a href="/pushdiag" class="bg-gray-700 text-gray-200 px-3 py-1.5 rounded-lg hover:bg-gray-600 transition" data-i18n="nav.pushdiag">🔧 推流診斷</a>
         <a href="/monitor" class="bg-gray-700 text-gray-200 px-3 py-1.5 rounded-lg hover:bg-gray-600 transition" data-i18n="nav.monitor">💬 直播訊息</a>
-        <a href="/restream" class="bg-gray-700 text-gray-200 px-3 py-1.5 rounded-lg hover:bg-gray-600 transition" data-i18n="nav.restream">🎥 Restream 指標</a>
-      <label class="flex items-center justify-center gap-2 min-w-0"><span data-i18n="common.language">語言</span><select data-language-select class="bg-gray-700 text-white rounded-md px-2 py-1.5 min-w-0 max-w-full"><option value="zh-TW">繁體中文</option></select></label><a href="/traffic" class="bg-gray-700 rounded-lg px-3 py-2 flex items-center justify-center text-center" data-i18n="traffic.title">人流分析</a></nav>
+        <a href="/traffic" class="bg-gray-700 text-gray-200 px-3 py-1.5 rounded-lg" data-i18n="traffic.title">📈 人流分析</a>
+        <a href="/config" class="bg-gray-700 text-gray-200 px-3 py-1.5 rounded-lg hover:bg-gray-600 transition" data-i18n="nav.config">⚙️ 設定</a>
+
+        <button id="consoleNavToggle" type="button"
+                class="console-nav-toggle bg-gray-700 text-gray-200 px-3 py-1.5 rounded-lg"
+                aria-expanded="false" aria-controls="consoleNavMore">
+          <span data-i18n="console.more">更多功能</span>
+          <span class="console-nav-caret" aria-hidden="true">▾</span>
+        </button>
+
+        <label class="console-nav-lang flex items-center justify-center gap-2 min-w-0"><span data-i18n="common.language">語言</span><select data-language-select class="bg-gray-700 text-white rounded-md px-2 py-1.5 min-w-0 max-w-full"><option value="zh-TW">繁體中文</option></select></label>
+
+        <div id="consoleNavMore" class="console-nav-more">
+          <section class="console-nav-group">
+            <h2 class="console-nav-group-title" data-i18n="console.group.monitor">監控與分析</h2>
+            <a href="/clips" class="bg-gray-700 text-gray-200 px-3 py-1.5 rounded-lg hover:bg-gray-600 transition" data-i18n="nav.clips">🎬 剪輯</a>
+            <a href="/autoclip" class="bg-gray-700 text-gray-200 px-3 py-1.5 rounded-lg hover:bg-gray-600 transition" data-i18n="nav.autoclip">📈 剪輯分析</a>
+            <a href="/restream" class="bg-gray-700 text-gray-200 px-3 py-1.5 rounded-lg hover:bg-gray-600 transition" data-i18n="nav.restream">🎥 Restream 指標</a>
+          </section>
+
+          <section class="console-nav-group">
+            <h2 class="console-nav-group-title" data-i18n="console.group.content">內容與工具</h2>
+            <a href="/emoji" class="bg-gray-700 text-gray-200 px-3 py-1.5 rounded-lg" data-i18n="nav.emoji">😀 表情映射</a>
+            <a href="/logs" class="bg-gray-700 text-gray-200 px-3 py-1.5 rounded-lg hover:bg-gray-600 transition" data-i18n="nav.logs">🔎 日誌搜尋</a>
+            <a href="/logViewer" class="bg-gray-700 text-gray-200 px-3 py-1.5 rounded-lg hover:bg-gray-600 transition" data-i18n="nav.logViewer">📋 日誌檔案</a>
+            <a href="/keyword" class="bg-gray-700 text-gray-200 px-3 py-1.5 rounded-lg hover:bg-gray-600 transition" data-i18n="nav.keyword">📊 關鍵字</a>
+            <a href="/sponsor" class="bg-gray-700 text-gray-200 px-3 py-1.5 rounded-lg hover:bg-gray-600 transition" data-i18n="nav.sponsor">📢 贊助廣告</a>
+          </section>
+
+          <section class="console-nav-group">
+            <h2 class="console-nav-group-title" data-i18n="console.group.system">系統與診斷</h2>
+            <a href="/browser" class="bg-gray-700 text-gray-200 px-3 py-1.5 rounded-lg" data-i18n="nav.browser">🌐 專用瀏覽器</a>
+            <a href="/diagnostics" class="bg-gray-700 text-gray-200 px-3 py-1.5 rounded-lg hover:bg-gray-600 transition" data-i18n="nav.diagnostics">🩺 診斷</a>
+            <a href="/pushdiag" class="bg-gray-700 text-gray-200 px-3 py-1.5 rounded-lg hover:bg-gray-600 transition" data-i18n="nav.pushdiag">🔧 推流診斷</a>
+          </section>
+        </div>
+      </nav>
     </div>
 
     <!-- 工具列：搜尋、類型篩選、自動捲動、清除 -->
