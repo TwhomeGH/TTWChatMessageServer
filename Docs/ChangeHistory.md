@@ -1,5 +1,28 @@
 # ChangeHistory
 
+## 2026.11.30 主控台手機選單與工具列適配
+
+**類型**: 介面 · **檔案**: `log.html`、`styles/app.css`、`Test/console_mobile_ui.cjs`、`Docs/WEB_UI.md`、`Docs/TEST_FILES_REFERENCE.md`
+
+### 原因
+
+Redmi 12C（360px 寬）下，主控台選單使用 `flex-wrap`，各連結依文字長度產生 2／3 欄混合、寬度不一致；搜尋框也被壓縮成很窄的輸入框。
+
+### 修改
+
+- 手機選單改為兩欄 grid，連結等寬、置中，維持至少 40px 點擊高度；640px 以上恢復 flex 橫向排列。
+- 語言選單限制在欄位內，避免 select 撐出容器。
+- 搜尋框在手機獨佔一列（`w-full`、`min-h-10`），桌面維持彈性寬度。
+- 類型篩選在手機佔滿一列，桌面維持自動寬度。
+- 新增 `Test/console_mobile_ui.cjs`，覆蓋 360×800 與桌面寬度切換。
+
+### 驗證
+
+- `node Test/console_mobile_ui.cjs`：手機選單兩欄、連結等寬、搜尋／篩選滿版、桌面恢復 flex、無水平溢出
+- `npm run lint`、`npm run check:css`
+
+---
+
 ## 2026.11.29 Time.html 跑馬燈更新與動畫流暢度
 
 **類型**: 修正 · **檔案**: `OtherTool/Time.html`

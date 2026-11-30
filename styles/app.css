@@ -120,6 +120,7 @@
 }
 .console-panel { height: calc(100dvh - 32px); min-height: 360px; padding: clamp(12px, 2vw, 24px); }
 .console-panel pre { min-height: 0; overflow-wrap: anywhere; }
+.console-nav a { display: flex; align-items: center; justify-content: center; min-width: 0; text-align: center; }
 .app-ui pre { tab-size: 4; }
 @media (max-width: 640px) {
   .app-ui { padding: 12px; }

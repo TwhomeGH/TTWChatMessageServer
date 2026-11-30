@@ -11,7 +11,7 @@
   <div class="bg-gray-800 rounded-lg shadow-lg console-panel w-full flex flex-col">
     <div class="flex items-center justify-between mb-4 flex-wrap gap-2">
       <h1 class="text-xl font-bold text-green-400" data-i18n="console.title">系統日誌 Console</h1>
-      <nav class="flex gap-2 flex-wrap text-sm">
+      <nav class="console-nav grid grid-cols-2 gap-2 text-sm w-full sm:flex sm:w-auto sm:flex-wrap">
         <a href="/runtime" class="bg-gray-700 text-gray-200 px-3 py-1.5 rounded-lg" data-i18n="nav.runtime">▶ 運行狀態</a>
         <a href="/browser" class="bg-gray-700 text-gray-200 px-3 py-1.5 rounded-lg" data-i18n="nav.browser">🌐 專用瀏覽器</a>
         <a href="/emoji" class="bg-gray-700 text-gray-200 px-3 py-1.5 rounded-lg" data-i18n="nav.emoji">😀 表情映射</a>
@@ -26,15 +26,15 @@
         <a href="/pushdiag" class="bg-gray-700 text-gray-200 px-3 py-1.5 rounded-lg hover:bg-gray-600 transition" data-i18n="nav.pushdiag">🔧 推流診斷</a>
         <a href="/monitor" class="bg-gray-700 text-gray-200 px-3 py-1.5 rounded-lg hover:bg-gray-600 transition" data-i18n="nav.monitor">💬 直播訊息</a>
         <a href="/restream" class="bg-gray-700 text-gray-200 px-3 py-1.5 rounded-lg hover:bg-gray-600 transition" data-i18n="nav.restream">🎥 Restream 指標</a>
-      <label style="display:inline-flex;gap:8px;align-items:center"><span data-i18n="common.language">語言</span><select data-language-select style="background:#374151;color:#fff;border-radius:6px;padding:6px"><option value="zh-TW">繁體中文</option></select></label><a href="/traffic" class="bg-gray-700 rounded px-3 py-2" data-i18n="traffic.title">人流分析</a></nav>
+      <label class="flex items-center justify-center gap-2 min-w-0"><span data-i18n="common.language">語言</span><select data-language-select class="bg-gray-700 text-white rounded-md px-2 py-1.5 min-w-0 max-w-full"><option value="zh-TW">繁體中文</option></select></label><a href="/traffic" class="bg-gray-700 rounded-lg px-3 py-2 flex items-center justify-center text-center" data-i18n="traffic.title">人流分析</a></nav>
     </div>
 
     <!-- 工具列：搜尋、類型篩選、自動捲動、清除 -->
     <div class="flex flex-wrap items-center gap-2 mb-3 text-sm">
       <input id="logSearch" type="search" autocomplete="off" spellcheck="false"
-             class="bg-gray-900 border border-gray-700 rounded-lg px-3 py-1.5 flex-1 min-w-48"
+             class="bg-gray-900 border border-gray-700 rounded-lg px-3 py-1.5 min-h-10 w-full min-w-0 sm:w-auto sm:flex-1 sm:min-w-48"
              placeholder="搜尋日誌…">
-      <div id="logFilters" class="flex flex-wrap gap-1.5" role="group" aria-label="類型篩選"></div>
+      <div id="logFilters" class="flex flex-wrap gap-1.5 w-full sm:w-auto" role="group" aria-label="類型篩選"></div>
       <label class="inline-flex items-center gap-1.5 select-none cursor-pointer">
         <input id="logAutoscroll" type="checkbox" class="accent-blue-500 w-4 h-4" checked>
         <span data-i18n="console.autoscroll">自動捲動</span>
