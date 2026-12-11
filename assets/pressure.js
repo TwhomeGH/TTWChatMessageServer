@@ -8,6 +8,8 @@
         selected: 'baseline',
         preview: null,
         previewRendered: undefined,
+        prereqRendered: undefined,
+        profilesRendered: undefined,
         job: null,
         busy: false,
         lastOptionsAt: 0
@@ -49,15 +51,23 @@
     function renderPrerequisites() {
         const prereq = state.options?.prerequisites || {};
         const pressureSocket = prereq.pressureSocket || {};
+        // 狀態輪詢每 2 秒會呼叫 render()；前置條件沒變時不要重建 DOM。
+        const rendered = JSON.stringify({
+            tiktok: prereq.tiktok === true,
+            configured: pressureSocket.configured === true,
+            target: pressureSocket.target || '',
+            reason: pressureSocket.reason || ''
+        });
+        if (state.prereqRendered === rendered) return;
+        state.prereqRendered = rendered;
         const socketLabel = pressureSocket.configured
             ? `測試 Socket：${pressureSocket.target || '已設定'}`
             : (pressureSocket.reason === 'same-as-production'
-                ? '測試 Socket 與正式相同'
-                : '未設定 PRESSURE_SOCKET_API');
+                ? '測試 Socket 與正式相同（已拒絕）'
+                : '未設定測試 Socket（不會使用正式 Socket）');
         const items = [
             ['TikTok 子程序', prereq.tiktok === true],
-            [socketLabel, pressureSocket.configured === true],
-            ['MediaCache', Boolean(prereq.mediaBaseUrl)]
+            [socketLabel, pressureSocket.configured === true]
         ];
         el('prereq').replaceChildren(...items.map(([label, ok]) => {
             const item = document.createElement('span');
@@ -73,6 +83,9 @@
             el('profiles').replaceChildren();
             return;
         }
+        const rendered = JSON.stringify({ selected: state.selected, profiles: profiles.map(profile => profile.id) });
+        if (state.profilesRendered === rendered) return;
+        state.profilesRendered = rendered;
         const fragment = document.createDocumentFragment();
         for (const profile of profiles) {
             const button = document.createElement('button');

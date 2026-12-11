@@ -1,5 +1,27 @@
 # ChangeHistory
 
+## 2026.12.11 壓力測試頁前置條件收斂與避免輪詢閃動
+
+**類型**: 改善 · **檔案**: `assets/pressure.js`、`PressureRoutes.cjs`、`Server.js`、`Test/pressure_routes.test.cjs`、`Test/pressure_ui.cjs`、`Docs/REPLYKIT_PRESSURE_TEST.md`
+
+### 原因
+
+`renderPrerequisites()` 每 2 秒被狀態輪詢呼叫，即使內容相同也重建 DOM；`renderProfiles()` 也有同樣問題。另外前置條件同時顯示正式 Socket、測試 Socket 與 MediaCache，讓壓力測試的要求看起來越來越多。
+
+### 修改
+
+- 前置條件與 profile 卡加入渲染指紋；內容沒變時不重建 DOM，避免閃動。
+- 壓力測試只保留兩個必要條件：TikTok 子程序、專用測試 Socket。
+- 移除 API 中未使用的 `socketConfigured`，以及頁面上的 MediaCache 前置條件（MediaCache 只在媒體暖機時使用）。
+- 未設定測試 Socket 時明確顯示「不會使用正式 Socket」，避免誤解為 fallback。
+
+### 驗證
+
+- `Test/pressure_routes.test.cjs` 7 項、`Test/pressure_ui.cjs`（含跨輪詢 DOM 穩定度）全過。
+- `npm run test:core`：418 項全過；`npm run lint`、`npm run check:css` 通過。
+
+---
+
 ## 2026.12.11 過濾器與頻率規則獨立日誌分類
 
 **類型**: 改善 · **檔案**: `ScriptLib/logs/classify.cjs`、`Server.js`、`TikTok.js`、`ScriptLib/tiktok/events.mjs`、`ScriptLib/twitch/chat.mjs`、`ScriptLib/kick/chat.mjs`、`ScriptLib/youtube/chat.mjs`、`ScriptLib/odysee/chat.mjs`、`PressureRoutes.cjs`、`Test/log_store.test.cjs`、`Docs/LOGS.md`

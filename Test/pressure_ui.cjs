@@ -35,9 +35,8 @@ async function main() {
             res.end(JSON.stringify({
                 ok: true, profiles: PROFILES, datasets: [], limits: { maxRate: 200 },
                 prerequisites: {
-                    tiktok: true, socketConfigured: true,
-                    pressureSocket: { configured: true, target: '192.168.0.159:9323', reason: '' },
-                    mediaBaseUrl: 'http://192.168.0.102:3332'
+                    tiktok: true,
+                    pressureSocket: { configured: true, target: '192.168.0.159:9323', reason: '' }
                 },
                 job
             }));
@@ -110,8 +109,10 @@ async function main() {
         assert.match(await page.$eval('#previewSummary', node => node.textContent), /依序循環/);
         assert.match(await page.$eval('#previewAssets', node => node.textContent), /avatar-neuro2/);
         await page.$eval('#previewSamples .pressure-sample', node => node.setAttribute('data-probe', '1'));
+        await page.$eval('#prereq .pressure-prereq-item', node => node.setAttribute('data-probe', '1'));
         await new Promise(resolve => setTimeout(resolve, 2500));
         assert.equal(await page.$eval('#previewSamples .pressure-sample', node => node.dataset.probe), '1');
+        assert.equal(await page.$eval('#prereq .pressure-prereq-item', node => node.dataset.probe), '1');
 
         await page.click('.pressure-profile[data-profile="high"]');
         await page.waitForFunction(() => document.querySelector('#previewSummary').textContent.includes('raw'));

@@ -82,13 +82,11 @@ function loadPreview(profileName, mediaBaseUrl) {
  * 只有登入者可啟動；同時只允許一個 job，關閉頁面不會停止 job。
  * @param {Object} deps
  * @param {() => boolean} deps.hasChild TikTok 子程序是否在執行。
- * @param {() => boolean} deps.socketConfigured 是否設定正式 Socket 端點。
  * @param {() => {configured: boolean, target: string, reason: string}} deps.pressureSocket 專用測試 Socket 狀態。
  * @returns {{serve: Function, dispose: () => void}}
  */
 function createPressureRoutes({
     hasChild = () => false,
-    socketConfigured = () => false,
     pressureSocket = () => ({ configured: false, target: '', reason: 'missing' }),
     mediaBaseUrl = () => process.env.MEDIA_BASE_URL || '',
     log = () => {},
@@ -310,9 +308,7 @@ function createPressureRoutes({
                 limits: LIMITS,
                 prerequisites: {
                     tiktok: Boolean(hasChild()),
-                    socketConfigured: Boolean(socketConfigured()),
-                    pressureSocket: pressureSocket(),
-                    mediaBaseUrl: trimBase(mediaBaseUrl())
+                    pressureSocket: pressureSocket()
                 },
                 job: publicJob()
             });

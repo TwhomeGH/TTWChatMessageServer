@@ -232,7 +232,7 @@ POST /api/pressure/stop
 
 - 沒有額外的「啟用壓力測試」開關；登入後只有「開始壓力測試」與「停止壓力測試」。
 - 同時只允許一個 job；`high`／`burst`／`boundary` 啟動前會再確認一次。
-- 頁面顯示前置條件（TikTok 子程序、專用 `PRESSURE_SOCKET_API`、MediaCache）、目前 profile、進度、TTW Socket sent／queued／dropped／reconnects 與最近日誌。測試 Socket 未設定或與正式相同時停用開始；MediaCache 位址由實際 `MediaCache.baseUrl` 解析，不因未設定 `MEDIA_BASE_URL` 誤顯示 X。
+- 頁面只顯示兩個前置條件：TikTok 子程序與專用 `PRESSURE_SOCKET_API`；MediaCache 只在媒體暖機時使用，不再列為壓力測試前置條件。測試 Socket 未設定或與正式相同時停用開始。MediaCache 位址仍由實際 `MediaCache.baseUrl` 解析。
 - 「本次測試內容」會列出該 profile 固定使用的素材檔名、預期 `/media/<hash>.<ext>`、筆數與全部訊息樣本（最多 200 筆，可捲動）。runner 依 JSONL 順序循環，不是從 MediaCache 隨機抽圖；暖機結果會回報每張圖片成功或失敗的名稱。
 - 停止會先送 CLI `stop`，讓既有請求收尾；Windows 不依賴 SIGINT。
 - 不提供匿名或本機免登入入口。壓力測試會產生實際負載，登入是必要邊界。

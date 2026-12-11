@@ -43,7 +43,6 @@ function routes() {
     const children = [];
     const pressure = createPressureRoutes({
         hasChild: () => true,
-        socketConfigured: () => true,
         pressureSocket: () => ({ configured: true, target: '192.168.0.159:9323', reason: '' }),
         mediaBaseUrl: () => 'http://192.168.0.102:3332',
         spawnProcess: (command, args, options) => {
@@ -73,9 +72,7 @@ test('options 回傳 profiles、資料集、上限與前置條件', async () => 
     assert.equal(data.ok, true);
     assert.ok(data.profiles.some(profile => profile.id === 'baseline'));
     assert.equal(data.prerequisites.tiktok, true);
-    assert.equal(data.prerequisites.socketConfigured, true);
     assert.equal(data.prerequisites.pressureSocket.configured, true);
-    assert.equal(data.prerequisites.mediaBaseUrl, 'http://192.168.0.102:3332');
     assert.equal(data.limits.maxRate > 0, true);
 });
 
