@@ -7,6 +7,7 @@
         options: null,
         selected: 'baseline',
         preview: null,
+        previewRendered: undefined,
         job: null,
         busy: false,
         lastOptionsAt: 0
@@ -93,6 +94,10 @@
 
     function renderPreview() {
         const preview = state.preview;
+        // 狀態輪詢會呼叫 render()，但預覽內容沒變時不可重建 DOM，
+        // 否則 `/pressure` 每 2 秒會閃動一次，使用者的捲動位置也會被重設。
+        if (state.previewRendered === preview) return;
+        state.previewRendered = preview;
         if (!preview) {
             el('previewSummary').textContent = '選擇 profile 後顯示固定素材與訊息樣本。';
             el('previewAssets').replaceChildren();

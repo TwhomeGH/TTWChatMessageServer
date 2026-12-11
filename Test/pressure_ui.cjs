@@ -105,6 +105,9 @@ async function main() {
         assert.match(await page.$eval('#prereq', node => node.textContent), /TikTok 子程序/);
         assert.match(await page.$eval('#previewSummary', node => node.textContent), /依序循環/);
         assert.match(await page.$eval('#previewAssets', node => node.textContent), /avatar-neuro2/);
+        await page.$eval('#previewSamples .pressure-sample', node => node.setAttribute('data-probe', '1'));
+        await new Promise(resolve => setTimeout(resolve, 2500));
+        assert.equal(await page.$eval('#previewSamples .pressure-sample', node => node.dataset.probe), '1');
 
         await page.click('.pressure-profile[data-profile="high"]');
         await page.waitForFunction(() => document.querySelector('#previewSummary').textContent.includes('raw'));
