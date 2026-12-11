@@ -117,7 +117,8 @@
             const row = document.createElement('div');
             row.className = 'pressure-sample';
             const meta = document.createElement('span');
-            meta.textContent = `[${sample.kind}] ${sample.user || '—'}${sample.asset ? ` · ${sample.asset}` : ''}${sample.padding ? ` · +${sample.padding} 字` : ''}`;
+            const refs = (sample.assets?.length ? sample.assets : [sample.asset]).filter(Boolean);
+            meta.textContent = `[${sample.kind}] ${sample.user || '—'}${refs.length ? ` · ${refs.join(', ')}` : ''}${sample.padding ? ` · +${sample.padding} 字` : ''}`;
             const message = document.createElement('div');
             message.textContent = sample.message || '（AdOverlay／無文字）';
             row.append(meta, message);

@@ -40,10 +40,10 @@ function loadPreview(profileName, mediaBaseUrl) {
     const rows = fs.readFileSync(path.join(PRESSURE_DATA, profile.dataset), 'utf8')
         .split(/\r?\n/).filter(Boolean).map(line => JSON.parse(line));
     const used = new Set();
-    const samples = rows.slice(0, 6).map(row => {
-        for (const key of ['asset', 'assetNoExt', 'giftAsset', 'inlineAsset', 'inlineNoExt', 'iconAsset']) {
-            if (row[key]) used.add(row[key]);
-        }
+    const samples = rows.slice(0, 200).map(row => {
+        const refs = ['asset', 'assetNoExt', 'giftAsset', 'inlineAsset', 'inlineNoExt', 'iconAsset']
+            .map(key => row[key]).filter(Boolean);
+        for (const ref of refs) used.add(ref);
         const message = String(row.message || '')
             .replace(/\{\{(media|mediaNoExt):([^}]+)\}\}/g, (whole, kind, name) => {
                 const asset = assets.get(String(name).trim());
@@ -55,7 +55,8 @@ function loadPreview(profileName, mediaBaseUrl) {
             kind: row.kind || 'chat',
             user: row.user || '',
             message: preview,
-            asset: row.asset || row.assetNoExt || row.inlineAsset || row.inlineNoExt || row.iconAsset || '',
+            asset: refs[0] || '',
+            assets: [...new Set(refs)],
             padding: Number(row.padding) || 0
         };
     });

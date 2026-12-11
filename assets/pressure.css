@@ -201,6 +201,8 @@
 .pressure-samples {
     display: grid;
     gap: 6px;
+    max-height: 300px;
+    overflow-y: auto;
 }
 
 .pressure-sample {
