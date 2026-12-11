@@ -447,6 +447,11 @@ const serveSocketTest = require('./SocketTestRoutes.cjs').createSocketTestRoutes
     hasChild: () => Boolean(tiktokProcess && !tiktokProcess.killed)
 });
 
+const pressureRoutes = require('./PressureRoutes.cjs').createPressureRoutes({
+    hasChild: () => Boolean(tiktokProcess && !tiktokProcess.killed),
+    socketConfigured: () => Boolean(process.env.SOCKET_API || process.env.SOCKET_APIS)
+});
+
 
 
 // server.js
@@ -862,6 +867,7 @@ const server = http.createServer((req, res) => {
     if (diagnosticsRoutes.serveSocket(req, res, isValidToken(parseCookies(req).authToken))) return;
     if (serveMediaAdmin(req, res, isValidToken(parseCookies(req).authToken))) return;
     if (serveSocketTest(req, res, isValidToken(parseCookies(req).authToken))) return;
+    if (pressureRoutes.serve(req, res, isValidToken(parseCookies(req).authToken))) return;
     if (serveMedia(req, res)) return;
     if (require('./WebAssets.cjs').serveWebAsset(req, res)) return;
     if (require('./EmojiRoutes.cjs').serveEmoji(req, res, isValidToken(parseCookies(req).authToken))) return;
@@ -2405,6 +2411,7 @@ process.on("SIGTERM", async () => {
 async function handleExit() {
 
     pushLog("Exiting...");
+    pressureRoutes.dispose();
 
     if (!tiktokProcess) {
         pushLog('TikTok.js not running');

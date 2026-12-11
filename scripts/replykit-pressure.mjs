@@ -10,6 +10,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import pressureProfiles from '../ScriptLib/pressure/profiles.cjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..');
@@ -17,14 +18,7 @@ const DATASET_DIR = path.join(ROOT, 'TestData', 'ReplyKitPressure');
 const DEFAULT_TARGET = 'http://127.0.0.1:3332';
 
 /** 固定 profile；數字可被 CLI 參數覆寫，但保留可比較的基線。 */
-export const PROFILES = {
-    baseline: { mode: 'chat', dataset: 'messages-normal.jsonl', rate: 1, duration: 120 },
-    sustained: { mode: 'chat', dataset: 'messages-media.jsonl', rate: 10, duration: 300 },
-    high: { mode: 'raw', dataset: 'messages-normal.jsonl', rate: 50, duration: 120 },
-    burst: { mode: 'raw', dataset: 'messages-burst.jsonl', rate: 0, messages: 500 },
-    boundary: { mode: 'raw', dataset: 'messages-boundary.jsonl', rate: 1, messages: 8 },
-    reconnect: { mode: 'raw', dataset: 'messages-normal.jsonl', rate: 5, duration: 30 }
-};
+export const PROFILES = pressureProfiles.PROFILES;
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, Math.max(0, ms)));
 
@@ -374,7 +368,15 @@ export async function runPressureTest(options) {
     const abort = new AbortController();
     let stop = false;
     const onSigint = () => { stop = true; abort.abort(); };
+    const onStdin = chunk => {
+        if (String(chunk).includes('stop')) stop = true;
+    };
     process.once('SIGINT', onSigint);
+    // Phase 2 由主服務透過 stdin 要求優雅停止；Windows 對 SIGINT 支援不一致。
+    if (!process.stdin.isTTY) {
+        process.stdin.on('data', onStdin);
+        process.stdin.resume();
+    }
     const log = message => { if (!options.quiet) process.stderr.write(`${message}\n`); };
 
     const subscription = subscribeTestResults(options.target, result => {
@@ -451,6 +453,10 @@ export async function runPressureTest(options) {
     stats.noResult = pending.size;
     await sidecar?.close();
     process.removeListener('SIGINT', onSigint);
+    if (!process.stdin.isTTY) {
+        process.removeListener('data', onStdin);
+        process.stdin.pause();
+    }
 
     let ttwSocket = null;
     try {

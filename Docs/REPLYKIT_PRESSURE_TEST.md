@@ -216,6 +216,22 @@ node scripts/replykit-pressure.mjs --profile burst
 
 每次執行有唯一 `runId`，`testId`／`msgId` 都帶本次前綴；`--replykit-log` 可輸出發送時間 sidecar，方便和 ReplyKit 的 `[SocketServerHealth]` 對照。
 
+## Phase 2：`/pressure` 專用頁
+
+```text
+/pressure            專用頁（需主服務登入）
+GET  /api/pressure/options
+GET  /api/pressure/status
+POST /api/pressure/start
+POST /api/pressure/stop
+```
+
+- 沒有額外的「啟用壓力測試」開關；登入後只有「開始壓力測試」與「停止壓力測試」。
+- 同時只允許一個 job；`high`／`burst`／`boundary` 啟動前會再確認一次。
+- 頁面顯示前置條件（TikTok 子程序、Socket 設定、MediaCache）、目前 profile、進度、TTW Socket sent／queued／dropped／reconnects 與最近日誌。
+- 停止會先送 CLI `stop`，讓既有請求收尾；Windows 不依賴 SIGINT。
+- 不提供匿名或本機免登入入口。壓力測試會產生實際負載，登入是必要邊界。
+
 ## Payload 契約
 
 ### StreamMessage
@@ -356,8 +372,8 @@ ReplyKit listener 仍 ready
 - [x] `scripts/replykit-pressure.mjs`
 - [x] `Test/replykit_pressure.test.mjs`（payload 產生、ID 唯一、`isTest`、`testDispatch` 與大小限制）
 - [x] `Docs/REPLYKIT_PRESSURE_TEST.md`（本文件）
+- [x] `/pressure` 專用頁與開始／停止 API
 - [ ] 一份實際跑完的 JSON 報告與兩端 log 檔名（需 ReplyKit 實機）
-- [ ] `/pressure` 專用頁（Phase 2）
 
 ## 不在這份需求內
 

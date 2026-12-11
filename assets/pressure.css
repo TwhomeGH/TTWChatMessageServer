@@ -1,0 +1,226 @@
+/* ReplyKit 壓力測試頁；沿用 app.css 的深色基礎與 runtime 頁的卡片語彙。 */
+.pressure-page {
+    background: #0b1020;
+}
+
+.pressure-wrap {
+    width: min(1120px, 100%);
+    margin: 0 auto;
+}
+
+.pressure-card {
+    margin-bottom: 16px;
+    padding: 18px;
+    border: 1px solid #243047;
+    border-radius: 12px;
+    background: #111827;
+    box-shadow: 0 10px 30px rgb(0 0 0 / 18%);
+}
+
+.pressure-card-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin-bottom: 14px;
+}
+
+.pressure-dot {
+    width: 12px;
+    height: 12px;
+    margin-top: 7px;
+    border-radius: 999px;
+    background: #64748b;
+    box-shadow: 0 0 0 4px rgb(100 116 139 / 15%);
+    flex: none;
+}
+
+.pressure-dot.running,
+.pressure-dot.ok {
+    background: #22c55e;
+    box-shadow: 0 0 0 4px rgb(34 197 94 / 18%);
+}
+
+.pressure-dot.error {
+    background: #ef4444;
+    box-shadow: 0 0 0 4px rgb(239 68 68 / 18%);
+}
+
+.pressure-actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.pressure-button {
+    min-height: 38px;
+    padding: 0 14px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    font-weight: 650;
+    cursor: pointer;
+    transition: background .15s ease, opacity .15s ease;
+}
+
+.pressure-button:disabled {
+    cursor: not-allowed;
+    opacity: .45;
+}
+
+.pressure-button-primary {
+    background: #2563eb;
+    color: #fff;
+}
+
+.pressure-button-primary:not(:disabled):hover {
+    background: #1d4ed8;
+}
+
+.pressure-button-danger {
+    background: #7f1d1d;
+    color: #fecaca;
+    border-color: #991b1b;
+}
+
+.pressure-button-danger:not(:disabled):hover {
+    background: #991b1b;
+}
+
+.pressure-prereq {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.pressure-prereq-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 10px;
+    border: 1px solid #243047;
+    border-radius: 999px;
+    color: #cbd5e1;
+    font-size: 12px;
+}
+
+.pressure-prereq-item.ok {
+    border-color: #166534;
+    background: rgb(22 101 52 / 18%);
+    color: #86efac;
+}
+
+.pressure-prereq-item.bad {
+    border-color: #7f1d1d;
+    background: rgb(127 29 29 / 18%);
+    color: #fca5a5;
+}
+
+.pressure-error {
+    min-height: 1.25rem;
+    margin: 12px 0 0;
+    color: #fca5a5;
+    font-size: 13px;
+}
+
+.pressure-profiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 10px;
+}
+
+.pressure-profile {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    min-height: 132px;
+    padding: 12px;
+    border: 1px solid #243047;
+    border-radius: 10px;
+    background: #0f172a;
+    color: #e2e8f0;
+    text-align: left;
+    cursor: pointer;
+}
+
+.pressure-profile:hover {
+    border-color: #3b82f6;
+}
+
+.pressure-profile.selected {
+    border-color: #60a5fa;
+    background: rgb(37 99 235 / 16%);
+    box-shadow: inset 0 0 0 1px rgb(96 165 250 / 30%);
+}
+
+.pressure-profile strong {
+    font-size: 14px;
+}
+
+.pressure-profile span {
+    color: #94a3b8;
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+.pressure-profile code {
+    margin-top: auto;
+    color: #93c5fd;
+    font-size: 11px;
+}
+
+.pressure-metrics {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 8px;
+    margin-bottom: 12px;
+}
+
+.pressure-metric {
+    padding: 10px;
+    border: 1px solid #243047;
+    border-radius: 8px;
+    background: #0f172a;
+}
+
+.pressure-metric span {
+    display: block;
+    color: #94a3b8;
+    font-size: 11px;
+}
+
+.pressure-metric strong {
+    display: block;
+    margin-top: 4px;
+    color: #f1f5f9;
+    font-size: 15px;
+    overflow-wrap: anywhere;
+}
+
+.pressure-logs {
+    max-height: 260px;
+    margin: 0;
+    padding: 12px;
+    overflow: auto;
+    border: 1px solid #243047;
+    border-radius: 8px;
+    background: #020617;
+    color: #cbd5e1;
+    font-size: 12px;
+    line-height: 1.55;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+@media (max-width: 700px) {
+    .pressure-card {
+        padding: 14px;
+    }
+    .pressure-actions {
+        width: 100%;
+    }
+    .pressure-button {
+        flex: 1 1 160px;
+    }
+}

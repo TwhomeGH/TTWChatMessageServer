@@ -28,7 +28,9 @@ function createWebAssetHandler(root = __dirname) {
             '/assets/diagnostics.js': ['assets/diagnostics.js', 'text/javascript; charset=utf-8'],
             '/assets/diagnostics.css': ['assets/diagnostics.css', 'text/css; charset=utf-8'],
             '/assets/log-explorer.js': ['assets/log-explorer.js', 'text/javascript; charset=utf-8'],
-            '/assets/log-explorer.css': ['assets/log-explorer.css', 'text/css; charset=utf-8']
+            '/assets/log-explorer.css': ['assets/log-explorer.css', 'text/css; charset=utf-8'],
+            '/assets/pressure.js': ['assets/pressure.js', 'text/javascript; charset=utf-8'],
+            '/assets/pressure.css': ['assets/pressure.css', 'text/css; charset=utf-8']
         };
         const pathname = req.url.split('?')[0];
         const locale = /^\/lang\/([a-zA-Z0-9-]+)\.json$/.exec(pathname)?.[1];

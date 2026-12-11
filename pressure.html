@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>ReplyKit 壓力測試</title>
+  <link rel="stylesheet" href="/assets/app.css">
+  <link rel="stylesheet" href="/assets/pressure.css">
+</head>
+<body class="app-ui pressure-page bg-gray-900 text-gray-200 min-h-screen p-4">
+  <main class="pressure-wrap">
+    <header class="page-header mb-5">
+      <div>
+        <p class="text-xs uppercase tracking-widest text-blue-300">Pressure</p>
+        <h1 class="text-2xl font-bold">ReplyKit 壓力測試</h1>
+        <p class="text-sm text-gray-400 mt-1">透過 TTW 的 /chat 或 raw socket 送出合成訊息；只影響測試流程。</p>
+      </div>
+      <nav class="flex flex-wrap items-center gap-3 text-sm" aria-label="頁面導覽">
+        <a href="/runtime">運行狀態</a>
+        <a href="/logs?category=socket">Socket 日誌</a>
+        <a href="/diagnostics">診斷</a>
+        <a href="/">主控台</a>
+      </nav>
+    </header>
+
+    <section class="pressure-card" aria-labelledby="stateTitle">
+      <div class="pressure-card-head">
+        <div class="flex items-start gap-3 min-w-0">
+          <span id="stateDot" class="pressure-dot" aria-hidden="true"></span>
+          <div class="min-w-0">
+            <h2 id="stateTitle" class="text-xl font-bold" role="status">正在確認壓力測試狀態…</h2>
+            <p id="stateDesc" class="text-sm text-gray-400 mt-1">讀取前置條件與目前 job</p>
+          </div>
+        </div>
+        <div class="pressure-actions">
+          <button id="start" type="button" class="pressure-button pressure-button-primary" disabled>開始壓力測試</button>
+          <button id="stop" type="button" class="pressure-button pressure-button-danger" disabled>停止壓力測試</button>
+        </div>
+      </div>
+      <div id="prereq" class="pressure-prereq" aria-label="前置條件"></div>
+      <p id="error" class="pressure-error" role="alert"></p>
+    </section>
+
+    <section class="pressure-card" aria-labelledby="profilesTitle">
+      <div class="pressure-card-head">
+        <div>
+          <h2 id="profilesTitle" class="text-lg font-bold">測試 profile</h2>
+          <p class="text-sm text-gray-400 mt-1">選擇一個固定基線；高負載 profile 會先要求確認。</p>
+        </div>
+      </div>
+      <div id="profiles" class="pressure-profiles" role="list"></div>
+    </section>
+
+    <section id="resultCard" class="pressure-card" aria-labelledby="resultTitle">
+      <div class="pressure-card-head">
+        <div>
+          <h2 id="resultTitle" class="text-lg font-bold">本次結果</h2>
+          <p id="resultHint" class="text-sm text-gray-400 mt-1">尚未執行壓力測試。</p>
+        </div>
+      </div>
+      <div id="metrics" class="pressure-metrics"></div>
+      <pre id="logs" class="pressure-logs" aria-live="polite"></pre>
+    </section>
+  </main>
+
+  <script src="/assets/pressure.js"></script>
+</body>
+</html>

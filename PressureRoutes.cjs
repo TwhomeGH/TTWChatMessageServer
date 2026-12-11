@@ -1,0 +1,311 @@
+const fs = require('node:fs');
+const path = require('node:path');
+const { spawn } = require('node:child_process');
+const { PROFILES, DATASETS, LIMITS } = require('./ScriptLib/pressure/profiles.cjs');
+
+const ROOT = __dirname;
+const SCRIPT = path.join(ROOT, 'scripts', 'replykit-pressure.mjs');
+const LOG_LIMIT = 200;
+const STOP_GRACE_MS = 15000;
+
+/**
+ * ReplyKit 壓力測試頁與 API。
+ * 只有登入者可啟動；同時只允許一個 job，關閉頁面不會停止 job。
+ * @param {Object} deps
+ * @param {() => boolean} deps.hasChild TikTok 子程序是否在執行。
+ * @param {() => boolean} deps.socketConfigured 是否設定 Socket 端點。
+ * @returns {{serve: Function, dispose: () => void}}
+ */
+function createPressureRoutes({ hasChild = () => false, socketConfigured = () => false, spawnProcess = spawn } = {}) {
+    let job = null;
+    let stopTimer = null;
+
+    const json = (res, status, value) => {
+        res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+        res.end(JSON.stringify(value));
+    };
+
+    function tokenFrom(req) {
+        const cookies = String(req.headers.cookie || '').split(';').map(value => value.trim());
+        return cookies.find(value => value.startsWith('authToken='))?.slice('authToken='.length) || '';
+    }
+
+    function originOf(req) {
+        return (req.socket?.encrypted ? 'https://' : 'http://') + req.headers.host;
+    }
+
+    function readJson(req, limit = 8192) {
+        return new Promise((resolve, reject) => {
+            let body = '';
+            req.on('data', chunk => {
+                body += chunk;
+                if (Buffer.byteLength(body) > limit) reject(Object.assign(new Error('請求內容過大'), { status: 413 }));
+            });
+            req.on('end', () => {
+                try {
+                    resolve(body ? JSON.parse(body) : {});
+                } catch (error) {
+                    reject(Object.assign(new Error('JSON 解析失敗'), { status: 400, cause: error }));
+                }
+            });
+            req.on('error', reject);
+        });
+    }
+
+    function sendLogin(res) {
+        fs.readFile(path.join(ROOT, 'login.html'), 'utf8', (error, html) => {
+            if (error) {
+                res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' });
+                res.end('Error loading login.html');
+                return;
+            }
+            const withRedirect = html.replace(
+                '</head>',
+                '<script>const REDIRECT_AFTER_LOGIN = "/pressure";</script>\n</head>'
+            );
+            res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+            res.end(withRedirect);
+        });
+    }
+
+    function publicJob() {
+        if (!job) return null;
+        return {
+            id: job.id,
+            profile: job.profile,
+            mode: job.mode,
+            dataset: job.dataset,
+            rate: job.rate,
+            duration: job.duration,
+            messages: job.messages,
+            status: job.status,
+            startedAt: job.startedAt,
+            endedAt: job.endedAt || null,
+            elapsedMs: (job.endedAt || Date.now()) - job.startedAt,
+            stopping: job.stopping === true,
+            exitCode: job.exitCode,
+            error: job.error,
+            summary: job.summary,
+            logs: job.logs.slice(-LOG_LIMIT)
+        };
+    }
+
+    function addLog(line) {
+        if (!job || !line) return;
+        job.logs.push(String(line).slice(0, 2000));
+        if (job.logs.length > LOG_LIMIT) job.logs.splice(0, job.logs.length - LOG_LIMIT);
+    }
+
+    function finishJob(code, signal) {
+        if (!job) return;
+        clearTimeout(stopTimer);
+        stopTimer = null;
+        job.exitCode = code;
+        job.endedAt = Date.now();
+        job.status = job.stopping ? 'stopped' : (code === 0 ? 'done' : 'error');
+        if (job.stdout.trim()) {
+            try {
+                job.summary = JSON.parse(job.stdout.trim());
+            } catch {
+                job.error = '壓力測試摘要無法解析';
+            }
+        }
+        const closeInfo = `壓力測試結束：exit=${code}${signal ? ` signal=${signal}` : ''}`;
+        addLog(closeInfo);
+    }
+
+    function startJob(options, token) {
+        const args = [
+            SCRIPT,
+            '--profile', options.profile,
+            '--mode', options.mode,
+            '--dataset', options.dataset,
+            '--rate', String(options.rate),
+            '--target', 'http://127.0.0.1:3332',
+            '--json'
+        ];
+        if (options.duration !== null) args.push('--duration', String(options.duration));
+        if (options.messages !== null) args.push('--messages', String(options.messages));
+
+        const child = spawnProcess(process.execPath, args, {
+            cwd: ROOT,
+            windowsHide: true,
+            stdio: ['pipe', 'pipe', 'pipe'],
+            env: { ...process.env, TTW_AUTH_TOKEN: token || '' }
+        });
+        job = {
+            id: `pressure-job-${Date.now().toString(36)}`,
+            profile: options.profile,
+            mode: options.mode,
+            dataset: options.dataset,
+            rate: options.rate,
+            duration: options.duration,
+            messages: options.messages,
+            status: 'running',
+            startedAt: Date.now(),
+            endedAt: null,
+            stopping: false,
+            exitCode: null,
+            error: null,
+            summary: null,
+            logs: [],
+            stdout: '',
+            child
+        };
+        child.stdout.on('data', chunk => { job.stdout += chunk.toString(); });
+        child.stderr.on('data', chunk => {
+            for (const line of chunk.toString().split('\n')) if (line.trim()) addLog(line.trim());
+        });
+        child.on('error', error => {
+            if (!job) return;
+            job.error = error.message;
+            job.status = 'error';
+            job.endedAt = Date.now();
+            addLog(`啟動失敗：${error.message}`);
+        });
+        child.on('close', finishJob);
+        addLog(`壓力測試開始：${options.profile} / ${options.mode} / ${options.dataset}`);
+    }
+
+    function validateOptions(body) {
+        const profileName = String(body.profile || 'baseline');
+        const profile = PROFILES[profileName];
+        if (!profile) throw Object.assign(new Error('未知的壓力測試 profile'), { status: 400 });
+        const mode = String(body.mode || profile.mode);
+        if (!['chat', 'raw'].includes(mode)) throw Object.assign(new Error('mode 必須是 chat 或 raw'), { status: 400 });
+        const dataset = String(body.dataset || profile.dataset);
+        if (!DATASETS.some(item => item.id === dataset) || dataset.includes('/') || dataset.includes('\\')) {
+            throw Object.assign(new Error('不支援的資料集'), { status: 400 });
+        }
+        const rate = body.rate === undefined ? profile.rate : Number(body.rate);
+        if (!Number.isFinite(rate) || rate < 0 || rate > LIMITS.maxRate) {
+            throw Object.assign(new Error(`rate 必須是 0–${LIMITS.maxRate}`), { status: 400 });
+        }
+        const duration = body.duration !== undefined
+            ? Number(body.duration)
+            : (body.messages !== undefined ? null : profile.duration ?? null);
+        const messages = body.messages !== undefined
+            ? Number(body.messages)
+            : (body.duration !== undefined ? null : profile.messages ?? null);
+        if (duration !== null && (!Number.isFinite(duration) || duration <= 0 || duration > LIMITS.maxDuration)) {
+            throw Object.assign(new Error(`duration 必須是 1–${LIMITS.maxDuration}`), { status: 400 });
+        }
+        if (messages !== null && (!Number.isFinite(messages) || messages <= 0 || messages > LIMITS.maxMessages)) {
+            throw Object.assign(new Error(`messages 必須是 1–${LIMITS.maxMessages}`), { status: 400 });
+        }
+        if (duration !== null && messages !== null) {
+            throw Object.assign(new Error('duration 與 messages 只能擇一'), { status: 400 });
+        }
+        return { profile: profileName, mode, dataset, rate, duration, messages };
+    }
+
+    function serve(req, res, authorized = false) {
+        const pathname = req.url.split('?')[0];
+        if (!['/pressure', '/api/pressure/options', '/api/pressure/start', '/api/pressure/stop', '/api/pressure/status'].includes(pathname)) {
+            return false;
+        }
+        if (pathname === '/pressure') {
+            if (!authorized) {
+                sendLogin(res);
+                return true;
+            }
+            fs.readFile(path.join(ROOT, 'pressure.html'), 'utf8', (error, html) => {
+                if (error) {
+                    res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' });
+                    res.end('Error loading pressure.html');
+                    return;
+                }
+                res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+                res.end(html);
+            });
+            return true;
+        }
+        if (!authorized) {
+            json(res, 401, { ok: false, code: 'AUTH_REQUIRED', error: '請先登入' });
+            return true;
+        }
+        if (req.method === 'GET' && pathname === '/api/pressure/options') {
+            json(res, 200, {
+                ok: true,
+                profiles: Object.entries(PROFILES).map(([id, profile]) => ({ id, ...profile })),
+                datasets: DATASETS,
+                limits: LIMITS,
+                prerequisites: {
+                    tiktok: Boolean(hasChild()),
+                    socketConfigured: Boolean(socketConfigured()),
+                    mediaBaseUrl: process.env.MEDIA_BASE_URL || ''
+                },
+                job: publicJob()
+            });
+            return true;
+        }
+        if (req.method === 'GET' && pathname === '/api/pressure/status') {
+            json(res, 200, { ok: true, job: publicJob() });
+            return true;
+        }
+        if (req.method !== 'POST') {
+            json(res, 405, { ok: false, error: '只支援 GET 或 POST' });
+            return true;
+        }
+        if (req.headers.origin !== originOf(req)) {
+            json(res, 403, { ok: false, code: 'ORIGIN_DENIED', error: '請由主服務管理頁操作' });
+            return true;
+        }
+        if (pathname === '/api/pressure/stop') {
+            if (!job || job.status !== 'running') {
+                json(res, 409, { ok: false, code: 'NOT_RUNNING', error: '目前沒有執行中的壓力測試' });
+                return true;
+            }
+            job.stopping = true;
+            addLog('已要求停止壓力測試，等待現有請求收尾…');
+            try { job.child.stdin.write('stop\n'); } catch { /* ignore */ }
+            if (process.platform !== 'win32') {
+                try { job.child.kill('SIGINT'); } catch { /* ignore */ }
+            }
+            clearTimeout(stopTimer);
+            stopTimer = setTimeout(() => {
+                if (job?.status === 'running') {
+                    addLog('停止逾時，強制終止壓力測試程序。');
+                    try { job.child.kill('SIGKILL'); } catch { /* ignore */ }
+                }
+            }, STOP_GRACE_MS);
+            json(res, 202, { ok: true, job: publicJob() });
+            return true;
+        }
+        if (pathname === '/api/pressure/start') {
+            if (job && job.status === 'running') {
+                json(res, 409, { ok: false, code: 'ALREADY_RUNNING', error: '已有壓力測試在執行' });
+                return true;
+            }
+            if (!hasChild()) {
+                json(res, 409, { ok: false, code: 'RUNTIME_STOPPED', error: 'TikTok 子程序未運行，無法壓力測試' });
+                return true;
+            }
+            void readJson(req).then(body => {
+                try {
+                    const options = validateOptions(body);
+                    startJob(options, tokenFrom(req));
+                    json(res, 202, { ok: true, job: publicJob() });
+                } catch (error) {
+                    json(res, error.status || 400, { ok: false, code: 'INVALID_PRESSURE_OPTIONS', error: error.message });
+                }
+            }).catch(error => {
+                json(res, error.status || 400, { ok: false, code: 'INVALID_REQUEST', error: error.message });
+            });
+            return true;
+        }
+        return false;
+    }
+
+    function dispose() {
+        clearTimeout(stopTimer);
+        if (job?.status === 'running') {
+            try { job.child.stdin.write('stop\n'); } catch { /* ignore */ }
+            try { job.child.kill(); } catch { /* ignore */ }
+        }
+    }
+
+    return { serve, dispose };
+}
+
+module.exports = { createPressureRoutes };
