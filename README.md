@@ -973,6 +973,7 @@ http://localhost:3332/config
 - [/chat 入口與完整參數](Docs/CHAT_API.md)：聊天／觀眾 payload、必要欄位、時間、去重、測試標記、回應及 Userscript 發送範例。
 - [Userscript 平台與管道](Docs/USERSCRIPT_SOURCES.md)：平台歸類、未知來源及腳本版本。
 - [Socket 傳輸說明](Docs/SOCKET_TRANSPORT.md)：佇列、背壓與重新連線。
+- [ReplyKit Socket 高壓力實機驗收需求](Docs/REPLYKIT_PRESSURE_TEST.md)：需 TTW 產生的壓力測試資料、發送器與兩端證據。
 
 `platform` 表示原始平台，`transport` 表示接收管道；此入口固定為 `userscript`。無法辨識平台仍可提供熱度，請使用 `Unknown`。只有合成測試資料才設定 `isTest: true`。
 

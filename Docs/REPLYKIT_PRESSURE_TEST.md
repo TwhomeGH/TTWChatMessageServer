@@ -1,0 +1,337 @@
+# ReplyKit Socket 高壓力實機驗收需求
+
+## 目的
+
+ReplyKit 目前缺少可重複的 Socket 高壓力實機測試。既有聊天訊息多為低頻、單筆、人工觸發，無法回答：
+
+- 高頻聊天時，ReplyKit `SocketServer` 是否會卡住、漏訊息或拖慢主執行緒。
+- 頭像／圖片／表情／長文字混合時，MediaCache、PiP、圖片解碼與 TTS 是否會放大延遲。
+- TTW 端的 200 筆／1 MiB 待送佇列與 ReplyKit 端的接收、送佇列是否互相造成背壓。
+- 連線中斷後，TTW 重連與 ReplyKit listener／handshake 是否能恢復。
+
+這份文件是交給 `TTWChatMessageServer` 的需求說明。請 TTW 產生一組可重複執行的壓力測試資料與發送器，透過正常 `/chat` 與 raw socket 兩條路徑送到 ReplyKit；不需要修改 ReplyKit 的協議。
+
+## 被測鏈路
+
+```text
+壓力測試發送器
+  → POST /chat（端到端，含 filter／dedup／TTS／PiP）
+  → Server.js → TikTok.js → SocketHub
+  → TCP 127.0.0.1:9322 或實機 LAN IP:9322
+  → ReplyKit SocketServer
+```
+
+另有一條 raw 路徑：
+
+```text
+POST /api/socket/test 或直接 SocketHub
+  → ReplyKit SocketServer
+  → 不經 filter／dedup／traffic／AutoClip
+```
+
+兩條路徑都要有，因為它們回答不同問題：
+
+| 路徑 | 用途 |
+| --- | --- |
+| `/chat` | 驗證使用者真正會走的管線，包含過濾、去重、TTS、PiP、MediaCache；只保證 `StreamMessage`／`audience` |
+| `/api/socket/test`／raw | 隔離 Socket 本身，測最大接收量與背壓；`StreamMessage` 與 `AdOverlay` 都可送 |
+
+`AdOverlay` 不要走 `/chat`：現行 `/chat` 會把非 `audience` 的資料包成 `StreamMessage`，不是廣告路徑。廣告壓力測試請用 raw 入口或既有贊助廣告發送路徑。
+
+## 需要 TTW 提供的壓力測試組
+
+### 1. 測試資料包
+
+建議放在：
+
+```text
+TestData/ReplyKitPressure/
+├─ manifest.json
+├─ messages-normal.jsonl
+├─ messages-media.jsonl
+├─ messages-burst.jsonl
+├─ messages-boundary.jsonl
+└─ README.md
+```
+
+`manifest.json` 至少包含：
+
+```json
+{
+  "version": 1,
+  "generatedAt": "2026-12-11T00:00:00Z",
+  "mediaBaseUrl": "http://192.168.x.x:3332",
+  "assets": [
+    {
+      "name": "avatar-neuro2",
+      "path": "Emoji/Neuro2.png",
+      "mediaUrl": "http://192.168.x.x:3332/media/<hash>.png",
+      "bytes": 755813,
+      "type": "image/png"
+    }
+  ]
+}
+```
+
+要求：
+
+- 使用 TTW 現有 `Emoji/` 圖片與 MediaCache，不另外複製一份大圖進 Git。
+- `mediaUrl` 必須是 ReplyKit 裝置可連線的 LAN URL，不可只給 `127.0.0.1`。
+- 同時提供有副檔名與舊式無副檔名 `/media/<hash>` 兩種形式，驗證圖片分類與 fallback。
+- 至少一筆失效 URL（404／timeout）與一筆非圖片 URL，確認失敗不會卡住整個管線。
+
+### 2. 頭像與圖片組合
+
+直接使用現有素材，例如：
+
+```text
+Emoji/Neuro2.png
+Emoji/Cafe.png
+Emoji/elaina.png
+Emoji/IMSoTired.png
+Emoji/image4443.png
+Emoji/HAA.jpg
+Emoji/Tea.webp
+Emoji/TokenCome2.png
+OtherTool/Gift.webp
+OtherTool/Gift100.jpeg
+```
+
+測試組需涵蓋：
+
+| 類型 | 數量 | 範例 |
+| --- | ---: | --- |
+| 正常頭像 | 8–12 | `img` 指向 `/media/<hash>.png` |
+| 大圖 | 2 | 接近 1 MB 的 PNG／JPEG |
+| 小圖 | 2 | `Tea.webp` 這類小圖 |
+| 無副檔名 media | 2 | `/media/<hash>` |
+| 失效圖片 | 1 | 回 404 或連線逾時 |
+| data URI | 2 | 小尺寸 png／jpeg，總量 < 768 KiB |
+| 無頭像 | 2 | `img` 省略或空字串 |
+
+### 3. 訊息模板
+
+`messages-*.jsonl` 每行一個 JSON，至少涵蓋：
+
+```text
+一般中文
+英文
+混合 emoji
+超長文字（約 500／1,000／2,000 字）
+只有圖片 URL
+文字內嵌圖片 URL
+重複相同文字
+相同使用者、不同頭像
+不同使用者、相同文字
+廣告 AdOverlay
+加入事件 isMain=false
+```
+
+不得用空 `message` 當有效訊息；空字串在 ReplyKit 會被忽略，不能拿來測壓力。
+
+### 4. 發送器
+
+新增一支可重複執行的 CLI，例如：
+
+```bash
+node Scripts/replykit-pressure.mjs \
+  --profile sustained \
+  --mode chat \
+  --rate 20 \
+  --duration 300 \
+  --target http://192.168.x.x:9322 \
+  --dataset TestData/ReplyKitPressure/messages-normal.jsonl
+```
+
+建議參數：
+
+| 參數 | 說明 |
+| --- | --- |
+| `--profile` | `baseline`／`sustained`／`high`／`burst`／`boundary`／`reconnect` |
+| `--mode` | `chat`（走 `/chat`，僅 `StreamMessage`／`audience`）或 `raw`（走 `/api/socket/test`，可送 `AdOverlay`） |
+| `--rate` | 每秒訊息數；0 表示不限速 |
+| `--duration` | 秒數；與 `--messages` 擇一 |
+| `--messages` | 固定訊息數 |
+| `--target` | TTW 自身位址，不是 ReplyKit 位址 |
+| `--replykit-log` | 可選，將發送時間寫入 sidecar 供對照 |
+| `--json` | 輸出機器可讀摘要 |
+
+發送器要求：
+
+- 每筆使用唯一 `testId` 與 `msgId`，不可用真實平台 ID。
+- 全部加 `isTest: true`；壓力測試不得污染正式熱度與 AutoClip。
+- 預設 `useTTS: false`，避免高頻 TTS 把壓力測試變成 TTS 測試。
+- 保留 `testDispatch.socket=true`、`testDispatch.notify=false`。
+- 支援 graceful stop；收到 SIGINT 後停止送新訊息，但讓既有佇列有限時間內送完。
+- 輸出摘要：`sent`、`accepted`、`filtered`、`duplicate`、`dropped`、`reconnects`、耗時、每秒實際送出量。
+
+### 5. 測試設定檔
+
+建議提供以下 profile；實際數字可依現場調整，但要保留可比較的固定基線。
+
+| Profile | 模式 | 速率／總量 | 目的 |
+| --- | --- | ---: | --- |
+| `baseline` | `/chat` | 1 msg/s × 120s | 正常聊天基線 |
+| `sustained` | `/chat` | 10 msg/s × 300s | 持續聊天與 TTS／PiP |
+| `high` | raw | 50 msg/s × 120s | Socket 接收上限與佇列 |
+| `burst` | raw | 500 筆一次送出 | 瞬間背壓與丟棄行為 |
+| `boundary` | raw／`/chat` | 接近 256 KiB／1 MiB 邊界 | 大訊息、圖片、長文字 |
+| `reconnect` | raw | 送 30 秒後中斷連線／重啟 | 重連與 listener 恢復 |
+
+注意：TTW 本身有待送佇列：
+
+```text
+Node.js：最多 200 筆、合計 1 MiB、30 秒有效
+單筆 JSON：最多 256 KiB
+```
+
+如果測試速率超過這個上限，先丟棄的是 TTW 佇列，不是 ReplyKit。`high`／`burst` 必須同時記錄 TTW `[Socket] queued=… dropped=…`，否則不能把結果解讀成 ReplyKit 的問題。
+
+## Payload 契約
+
+### StreamMessage
+
+```json
+{
+  "type": "StreamMessage",
+  "platform": "Unknown",
+  "transport": "userscript",
+  "isTest": true,
+  "testId": "replykit-pressure-000001",
+  "msgId": "pressure-000001",
+  "user": "壓力測試 0001",
+  "message": "壓力測試訊息 0001 🙂 https://example.com/media/<hash>.png",
+  "img": "http://192.168.x.x:3332/media/<hash>.png",
+  "giftImg": null,
+  "isMain": true,
+  "useTTS": false,
+  "testDispatch": { "socket": true, "notify": false },
+  "sentAt": null
+}
+```
+
+`testDispatch` 只在 `isTest: true` 時由 `/chat` 讀取；`notify` 預設關閉，避免壓力測試同時打 Bark／ntfy。
+
+### AdOverlay
+
+```json
+{
+  "type": "AdOverlay",
+  "isTest": true,
+  "testId": "replykit-ad-000001",
+  "user": "壓力測試廣告",
+  "text": "贊助訊息 0001 https://example.com/media/<hash>.png",
+  "iconURL": "http://192.168.x.x:3332/media/<hash>.png",
+  "useTTS": false
+}
+```
+
+### 加入事件
+
+```json
+{
+  "type": "StreamMessage",
+  "platform": "Unknown",
+  "isTest": true,
+  "testId": "replykit-join-000001",
+  "user": "壓力測試加入",
+  "message": "來了",
+  "isMain": false,
+  "useTTS": false,
+  "entrySource": "replykit-pressure"
+}
+```
+
+### 邊界限制
+
+- 單筆 JSON 不超過 256 KiB；超過由 TTW 或 ReplyKit 端關閉連線，不能當一般訊息。
+- `data:image` 單張 encoded 256 KiB、單則合計 768 KiB、最多 20 張。
+- `img`、`giftImg`、`AdOverlay.iconURL` 的 HTTP URL 需可由 ReplyKit 裝置連線。
+- 不要用 `isTest: "true"` 字串；必須是布林 `true`。
+- 不要自行產生假平台 ID 冒充真實訊息；合成資料一律用 `testId`／`msgId` 前綴區分。
+
+## 兩端要一起留下的證據
+
+### TTW 端
+
+```text
+[Socket] sent=… bytes=… queued=… dropped=… reconnects=…
+[Socket] send category=… platform=… endpoints=… type=…   （SOCKET_LOG_SENDS=1 時）
+```
+
+以及發送器的 JSON 摘要。
+
+### ReplyKit 端
+
+```text
+[SocketServerHealth] connections=… pendingMessages=… pendingBytes=… sendErrors=… slowClosures=… maxEnqueueWaitSeconds=… [SocketQueue] …
+[SocketQueue] slow op=…
+[SocketServer] New connection／Connection ready／removed
+```
+
+重點不是只看「有沒有收到」，而是：
+
+```text
+pendingMessages 是否長期 > 0
+maxEnqueueWaitSeconds 是否上升
+queue slow op 是否出現
+sendErrors／slowClosures 是否增加
+connections 是否反覆重建
+UI／PiP 是否仍可操作
+```
+
+## 通過條件
+
+### baseline／sustained
+
+```text
+ReplyKit 不明顯掉訊息
+pendingMessages 不長期累積
+maxEnqueueWaitSeconds 無持續上升
+無 sendErrors／slowClosures
+PiP／聊天畫面仍可操作
+```
+
+### high／burst
+
+```text
+可以接受 TTW 佇列依設計丟棄
+但必須能從 sent／queued／dropped 對出丟在哪一層
+ReplyKit 不得 crash、不得卡住 listener、不得無限累積 pending
+```
+
+### boundary
+
+```text
+大訊息不造成整個連線永久卡住
+超限資料被拒絕或丟棄，且有可辨識日誌
+後續正常訊息仍可送達
+```
+
+### reconnect
+
+```text
+TTW 能重連
+ReplyKit listener 仍 ready
+握手／連線數回到正常
+不因重連產生重複訊息風暴
+```
+
+## 交付清單
+
+- [ ] `TestData/ReplyKitPressure/manifest.json`
+- [ ] `messages-normal.jsonl`
+- [ ] `messages-media.jsonl`
+- [ ] `messages-burst.jsonl`
+- [ ] `messages-boundary.jsonl`
+- [ ] `Scripts/replykit-pressure.mjs`
+- [ ] `Test/replykit_pressure.test.mjs`（至少驗證 payload 產生、ID 唯一、`isTest` 與大小限制）
+- [ ] `Docs/REPLYKIT_PRESSURE_TEST.md`（本文件）
+- [ ] 一份實際跑完的 JSON 報告與兩端 log 檔名
+
+## 不在這份需求內
+
+- 不修改 ReplyKit 的 Socket 協議。
+- 不要求 TTW 產生真實平台事件。
+- 不把高頻壓力測試結果直接當成 RTMP／影音同步結論。
+- 不使用正式觀眾頭像或真實使用者資料；全部用 `isTest: true` 的合成資料。
