@@ -963,7 +963,9 @@ const server = http.createServer((req, res) => {
                 });
                 if (testId && !hadProcess) pushTestResult({ testId, status: 'offline', remainingMs: 0, notify: { status: 'skipped', channels: [] } });
 
-                pushLog('📩 發送訊息:', fr.modified ? fr.user : user, fr.modified ? fr.message : message);
+                if (data.isTest !== true) {
+                    pushLog('📩 發送訊息:', fr.modified ? fr.user : user, fr.modified ? fr.message : message);
+                }
 
                 res.writeHead(200);
                 res.end("OK");

@@ -23,6 +23,7 @@ import { buildConnectionOptions } from './ScriptLib/tiktok/signing.mjs';
 import { createTikTokConnectionManager } from './ScriptLib/tiktok/connection.mjs';
 import tiktokSource from './ScriptLib/tiktok/source.cjs';
 import { registerTikTokEvents } from './ScriptLib/tiktok/events.mjs';
+import { normalizeTestDispatch } from './ScriptLib/tiktok/testDispatch.mjs';
 import { createPlatformManager } from './ScriptLib/runtime/platform-manager.mjs';
 import runtimeDiagnostics from './ScriptLib/runtime/diagnostics.cjs';
 import { createSponsorStore } from './ScriptLib/sponsor/store.mjs';
@@ -696,7 +697,9 @@ process.stdin.on('data', async (chunk) => {
                 if (fr.modified && fr.user) json.user = fr.user;
                 if (fr.modified && fr.message) json.message = fr.message;
 
-                if (!recordChatHeat(json.message, { ...normalizeSource(json, 'userscript'), id: json.msgId || json.id, sentAt: json.sentAt || json.createTime, userId: json.userId, user: origUser, receivedAt: json.receivedAt || Date.now() })) {
+                // 測試訊息不進熱度／關鍵字統計，因此不能拿 recordChatHeat 的回傳值
+                // 判斷是否重複；否則每筆測試訊息都會被當成 ignored，永遠送不出去。
+                if (json.isTest !== true && !recordChatHeat(json.message, { ...normalizeSource(json, 'userscript'), id: json.msgId || json.id, sentAt: json.sentAt || json.createTime, userId: json.userId, user: origUser, receivedAt: json.receivedAt || Date.now() })) {
                     if (trackChat) chatStats.dropped(chatPlatform, 'duplicate', chatInfo);
                     reportTestResult(json.testId, 'ignored', 0, skippedNotify);
                     return;
@@ -719,7 +722,8 @@ process.stdin.on('data', async (chunk) => {
                     }
                     let notifyResult = skippedNotify;
                     if (dispatch.notify) {
-                        const results = await notify(json.user, json.message, json.img || json.giftImg || '');
+                        // 測試通知加標記，避免與真實聊天通知混淆。
+                        const results = await notify(`[測試] ${json.user}`, json.message, json.img || json.giftImg || '');
                         notifyResult = summarizeNotify(results);
                     }
                     reportTestResult(json.testId, socketStatus, remainingMs, notifyResult);
@@ -1146,12 +1150,6 @@ function reportTestResult(testId, status, remainingMs = 0, notify = null, extra 
             }
         });
     } catch { /* IPC 關閉 */ }
-}
-
-/** 測試派發目標；未帶時沿用原本 socket＋通知。 */
-function normalizeTestDispatch(value) {
-    if (!value || typeof value !== 'object') return { socket: true, notify: true };
-    return { socket: value.socket !== false, notify: value.notify !== false };
 }
 
 /** 把 Notifier 的逐通道結果整理成測試結果。 */

@@ -57,6 +57,7 @@ node Test/xxx.mjs
 | `Test/config_login_ui.cjs` | 設定／登入頁深色主題、安全閘門、24 個欄位、桌面側欄／手機導覽、390px 無溢出、未儲存狀態、登入錯誤與成功；輸出 `output/playwright/config-desktop.png`、`config-mobile.png`、`login-desktop.png` |
 | `Test/console_mobile_ui.cjs` | 主控台手機選單收合高度、兩欄等寬與點擊高度、更多功能展開後 15 個連結與分類、搜尋／篩選獨佔列、360px 無水平溢出，以及桌面恢復橫向並自動展開 |
 | `Test/replykit_pressure.test.mjs` | ReplyKit 壓力資料：manifest 檔案存在與 URL hash、JSONL 非空訊息／asset 參照、`isTest`／`testDispatch`、媒體／data URI／邊界大小與 CLI profile |
+| `Test/tiktok_test_dispatch.test.mjs` | 測試訊息的派發目標：漏帶 `testDispatch` 時不發通知，通知需明確 opt-in；Socket 可獨立關閉 |
 | `Test/pressure_routes.test.cjs` | `/pressure` 登入、options、單一 job、start 參數與 token、停止流程、非法 profile／rate／dataset／跨 Origin |
 | `Test/pressure_ui.cjs` | `/pressure` 前置條件、profile 選擇、high 確認、開始／停止按鈕狀態 |
 | `Test/runtime_ui.cjs` | 運行狀態頁的狀態卡、聊天來源 badge、manual／browser 顯示、執行中收發開關／加開平台、IPC 診斷、重新檢查／停止 toast、390px 無溢出；輸出 `runtime-desktop.png`、`runtime-mobile.png` |

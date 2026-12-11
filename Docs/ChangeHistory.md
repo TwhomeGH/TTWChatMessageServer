@@ -1,5 +1,31 @@
 # ChangeHistory
 
+## 2026.12.11 測試訊息通知安全與傳送修正
+
+**類型**: 修正 · **檔案**: `TikTok.js`、`ScriptLib/tiktok/testDispatch.mjs`、`Server.js`、`UserScript/TestCenter.user.js`、`Test/tiktok_test_dispatch.test.mjs`、`Test/userscript_source.test.mjs`、`Docs/CHAT_API.md`、`Docs/USERSCRIPT_SOURCES.md`
+
+### 原因
+
+- `normalizeTestDispatch` 在漏帶 `testDispatch` 時預設 `notify:true`，與文件「預設關閉」不一致；舊版 `TestCenter` 測試訊息因此可能誤發 Bark／ntfy。
+- 先前的 `MessageStats` 隔離讓 `recordChatHeat` 對 `isTest` 回傳 `null`，但 `/chat` 測試路徑仍用它判斷重複，導致測試訊息被當成 `ignored`，根本沒有送到 Socket。
+- 測試訊息仍會寫入一般「📩 發送訊息」日誌，容易和真實聊天混淆。
+
+### 修改
+
+- `normalizeTestDispatch` 抽成獨立模組；漏帶或非物件時預設 `{ socket: true, notify: false }`，通知必須明確 `notify: true`。
+- `/chat` 測試訊息不再呼叫 `recordChatHeat` 判斷重複；測試只走 SocketHub 去重。
+- 測試通知標題加 `[測試]` 前綴，與真實聊天區分。
+- `TestCenter` 升 1.8，payload 明確帶 `testDispatch: { socket: true, notify: false }`。
+- 測試訊息不再寫一般「📩 發送訊息」日誌，保留既有 `[Chat] 測試訊息` 診斷行。
+
+### 驗證
+
+- `Test/tiktok_test_dispatch.test.mjs` 2 項、`Test/userscript_source.test.mjs`、monitor UI 全過。
+- `npm run test:core`：416 項全過；`npm run lint`、`npm run check:css` 通過。
+- 壓力資料、monitor 歷史與 audience DB 都沒有「你是？」字串；當日日誌顯示 `isNtfy=false`，因此該則通知不是本次壓力測試產生，較可能是其他真實聊天或另一個 ntfy 發送端。
+
+---
+
 ## 2026.12.11 壓力測試統計隔離
 
 **類型**: 修正 · **檔案**: `MessageStats.mjs`、`ScriptLib/audience/tracker.cjs`、`Test/message_source.test.mjs`、`Test/audience_tracker.test.cjs`、`Docs/REPLYKIT_PRESSURE_TEST.md`

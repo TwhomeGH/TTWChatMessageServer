@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TikTok Socket Test Button
 // @namespace    pip-chat-test
-// @version      1.7
+// @version      1.8
 // @description  Manual test button for local socket bridge (SPA safe)
 // @match        https://livecenter.tiktok.com/*
 // @match        https://*.bing.com/*
@@ -68,6 +68,7 @@
             giftImg: 'https://img.icons8.com/?size=100&id=124062&format=png&color=000000',
             isMain: true,
             useTTS: true,
+            testDispatch: { socket: true, notify: false },
             userNum: 300, // 模擬頭號觀眾人數
             userList: ['肉鬆', '松鼠', '瓜瓜'] // 模擬頭號觀眾名字列表
         };

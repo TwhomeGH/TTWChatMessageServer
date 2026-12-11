@@ -138,6 +138,7 @@ test('manual test button explicitly marks synthetic traffic', () => {
     const { ctx, sent } = contextFor('TestCenter.user.js', 'function sendTestMessage()', 'function createTestButton()');
     ctx.sendTestMessage();
     assert.equal(sent[0].isTest, true); assert.equal(sent[0].transport, 'userscript');
+    assert.deepEqual(sent[0].testDispatch, { socket: true, notify: false });
 });
 
 test('TikTok 轉接只在目標直播間發送（安全預設：沒填目標就不送）', () => {
