@@ -206,6 +206,12 @@ async function main() {
         await page.waitForFunction(() => document.querySelectorAll('#monTestAvatarPick option').length === 2);
         await page.select('#monTestAvatarPick', base + '/emoji.png');
         assert.equal(await page.$eval('#monTestAvatar', node => node.value), base + '/emoji.png');
+        // MediaCache／emoji 清單改成展開 Raw Socket 面板才載入。
+        assert.equal(
+            await page.$$eval('#monRawImagePick option', nodes => nodes.length), 2,
+            'Raw Socket 面板未展開時不應載入 MediaCache 清單'
+        );
+        await page.evaluate(() => { document.querySelector('#monRawPanel').open = true; });
         await page.waitForFunction(() => document.querySelectorAll('#monRawImagePick option').length >= 2);
         const rawEmoji = await page.$eval('#monRawImagePick option:last-child', node => node.value);
         await page.select('#monRawImagePick', rawEmoji);
@@ -214,7 +220,6 @@ async function main() {
             const image = document.querySelector('#monRawImagePreview');
             return image && !image.hidden && image.src.endsWith('/emoji.png');
         });
-        await page.evaluate(() => { document.querySelector('#monRawPanel').open = true; });
         await page.type('#monRawUser', 'Raw User');
         assert.equal(await page.$eval('#monRawUser', node => node.value), 'Raw User');
         await page.waitForFunction(() => {

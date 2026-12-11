@@ -84,6 +84,7 @@
     const mediaPrev = document.getElementById('monMediaPrev');
     const mediaNext = document.getElementById('monMediaNext');
     const mediaStatusText = document.getElementById('monMediaStatusText');
+    const rawPanel = document.getElementById('monRawPanel');
     const rawType = document.getElementById('monRawType');
     const rawUser = document.getElementById('monRawUser');
     const rawCategory = document.getElementById('monRawCategory');
@@ -103,6 +104,7 @@
     let emojiMap = null;
     let emojiPattern = null;
     let rawMediaItems = [];
+    let rawMediaLoaded = false;
     let savedTestPrefs = null;
     let pendingTestId = null;
     let pendingTestTimer = null;
@@ -228,6 +230,7 @@
         const history = state.history;
         if (!history.sessionId || history.loading) return;
         history.loading = true;
+        setHistoryStatus(t('monitor.history.loading', {}, '載入歷史…'));
         try {
             const categories = [...state.active].join(',');
             const params = new URLSearchParams({
@@ -1390,7 +1393,12 @@
     setStatus('monitor.reconnecting');
 
     updateRawImagePreview();
-    loadRawMediaOptions();
+    // MediaCache 清單只在 Raw Socket 測試面板展開時載入，避免一般監控頁多抓 200 筆。
+    rawPanel?.addEventListener('toggle', () => {
+        if (!rawPanel.open || rawMediaLoaded) return;
+        rawMediaLoaded = true;
+        loadRawMediaOptions();
+    });
     fetch('/api/emoji/preview')
         .then(response => response.ok ? response.json() : null)
         .then(data => {

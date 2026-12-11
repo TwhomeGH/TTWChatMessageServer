@@ -361,6 +361,7 @@
   "monitor.history.loadError": "歷史載入失敗：{error}",
   "monitor.history.sessionLabel": "{date} · {platforms} · {count} 則",
   "monitor.history.status": "歷史模式",
+  "monitor.history.loading": "載入歷史…",
   "monitor.history.noSessions": "尚無歷史場次。",
   "monitor.count": "顯示 {shown} / {total} 則",
   "monitor.filter.all": "全部",

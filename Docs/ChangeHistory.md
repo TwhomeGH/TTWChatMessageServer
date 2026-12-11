@@ -1,5 +1,39 @@
 # ChangeHistory
 
+## 2026.12.11 高頻點讚／送禮去重與監控歷史載入優化
+
+**類型**: 修正 · **檔案**: `ScriptLib/tiktok/events.mjs`、`ScriptLib/monitor/store.cjs`、`assets/monitor.js`、`Test/tiktok_events.test.mjs`、`Test/monitor_audience_ui.cjs`、`lang/zh-TW.json`、`lang/en.json`、`.env.example`、`Docs/envExample`
+
+### 原因
+
+- 12/11 13:20（Asia/Taipei）實際場次樣本 34 則：10 則 gift、7 則 like、6 則 member、5 則 chat、5 則 system、1 則 follow。
+- 每個送禮都同時留下「連擊了」與「送出了」兩列，時間只差 3ms；另有 5 次送禮後產生的假使用者訊息「感謝大哥的餽贈」／「謝謝支持」。
+- 點讚逐筆送 socket、monitor 與 SQLite，且每筆寫兩次 log；高頻時會放大寫入與前端列數。
+- 監控頁啟動時即使 Raw Socket 面板未展開，也會先抓 200 筆 MediaCache；歷史查詢每次翻頁都對整場 `COUNT(*)`。
+- `trimSession()` 每寫入一則訊息就執行 `SELECT COUNT(*)`，高頻時與歷史讀取爭用 SQLite。
+
+### 修改
+
+- 移除 5 次送禮的自動感謝訊息，不再用假使用者污染聊天與 socket。
+- 點讚改為同一使用者在 `TIKTOK_LIKE_FLUSH_MS`（預設 3000ms）內合併成一則累計 like；session 總數仍逐筆累加。
+- 送禮連擊進度延後 `TIKTOK_GIFT_PROGRESS_DELAY_MS`（預設 1200ms）；期間收到 `repeatEnd` 就取消進度，只留最終「送出了」。final 後 3 秒內完成的 progress 也不再補送，避免非同步處理順序造成重複。
+- LIKE 不再逐筆寫 `Like累加`／`Like清空` log。
+- `trimSession()` 改用 `sessions.message_count`，只在超過上限時才刪除。
+- 歷史第一頁在無篩選時直接使用 `sessions.message_count`，不再每次 `COUNT(*)`。
+- `listSessions()` 以單一查詢彙整所有場次的平台，移除每場一次的 `DISTINCT` 查詢。
+- 監控頁的 MediaCache 清單改為展開 Raw Socket 面板才載入。
+- 歷史載入期間顯示「載入歷史…」，避免看起來卡住。
+
+### 驗證
+
+- `node --test Test/tiktok_events.test.mjs`：16 項全過，含 100 筆高頻 like 只送 1 則、短連擊只留最終結果、final 後不補送 progress、不再產生自動感謝。
+- `node --test Test/monitor_history.test.cjs`：5 項全過。
+- `node Test/monitor_audience_ui.cjs`：Raw Socket 面板未展開時不載入 MediaCache，展開後才載入。
+- `npm run test:core`：395 項全過；`npm run lint` 通過。
+- 5,000 筆 append 的記憶體資料庫基準：386.6ms；歷史第 1 頁 1.55ms、第 10 頁 3.78ms、搜尋 3.30ms（實際磁碟與行動裝置會較慢）。
+
+---
+
 ## 2026.11.30 主控台手機選單與工具列適配
 
 **類型**: 介面 · **檔案**: `log.html`、`styles/app.css`、`Test/console_mobile_ui.cjs`、`Docs/WEB_UI.md`、`Docs/TEST_FILES_REFERENCE.md`

@@ -31,6 +31,8 @@ function makeHarness(overrides = {}) {
         tikTokChatGuard: { check: () => ({ accepted: true }) },
         giftNames: { ensureGiftNameTranslation: async (n) => n },
         getGiftMapReady: () => Promise.resolve(),
+        likeFlushMs: 0,
+        giftProgressDelayMs: 0,
         getCacheUserNum: () => 0, getCacheUserList: () => [],
         setTikTokViewerCount: (n, force) => { calls.push(['viewer', n, force]); return n; },
         updateCombinedViewerCount: (...a) => calls.push(['combined', ...a]),
@@ -98,10 +100,27 @@ test('FOLLOW：送出關注訊息', () => {
     assert.ok(calls.some(c => c[0] === 'notify' && c[2] === '關注了主播'));
 });
 
-test('LIKE：累加點讚並送出', () => {
+test('LIKE：合併後送出累計點讚', async () => {
     const { conn, calls } = makeHarness();
     conn.handlers.like({ user: user('Cara'), count: 3 });
-    assert.ok(calls.some(c => c[0] === 'socket' && String(c[2]).includes('喜歡你 3 次')));
+    conn.handlers.like({ user: user('Cara'), count: 2 });
+    assert.equal(calls.some(c => c[0] === 'socket'), false, '合併視窗內不應逐筆送 socket');
+    await new Promise(resolve => setTimeout(resolve, 20));
+    const likes = calls.filter(c => c[0] === 'socket' && String(c[2]).includes('喜歡你'));
+    assert.equal(likes.length, 1, '同一位使用者應合併成一則');
+    assert.match(String(likes[0][2]), /喜歡你 5 次/);
+    assert.ok(calls.some(c => c[0] === 'notify' && String(c[2]).includes('Cara 5 次')));
+});
+
+test('LIKE：高頻 100 筆仍只送一則合併結果', async () => {
+    const { conn, calls } = makeHarness();
+    for (let index = 0; index < 100; index++) {
+        conn.handlers.like({ user: user('Cara'), count: 1 });
+    }
+    await new Promise(resolve => setTimeout(resolve, 20));
+    const likes = calls.filter(c => c[0] === 'socket' && String(c[2]).includes('喜歡你'));
+    assert.equal(likes.length, 1);
+    assert.match(String(likes[0][2]), /喜歡你 100 次/);
 });
 
 test('malformed decoded events 不會讓 handler 丟出例外', () => {
@@ -125,13 +144,41 @@ test('decoded data 錯誤只記錄，不當成連線失敗', () => {
     assert.ok(errors.some(args => String(args[0]).includes('boom')));
 });
 
-test('GIFT：連擊進行中只送連擊進度', () => {
+test('GIFT：連擊進行中會延後送出進度', async () => {
     const { conn, calls } = makeHarness();
     conn.handlers.gift({ user: user('Dave'), gift: { name: 'Rose', type: 1 }, repeatEnd: false, repeatCount: 2 });
-    return new Promise(resolve => setImmediate(() => {
-        assert.ok(calls.some(c => c[0] === 'notify' && String(c[2]).includes('連擊了 Rose 2 個')));
-        resolve();
-    }));
+    await new Promise(resolve => setTimeout(resolve, 20));
+    assert.ok(calls.some(c => c[0] === 'notify' && String(c[2]).includes('連擊了 Rose 2 個')));
+});
+
+test('GIFT：短連擊只留最終結果，不重複送進度', async () => {
+    const { conn, calls } = makeHarness({ giftProgressDelayMs: 50 });
+    conn.handlers.gift({ user: user('Dave'), gift: { id: 7, name: 'Rose', type: 1 }, repeatEnd: false, repeatCount: 1 });
+    conn.handlers.gift({ user: user('Dave'), gift: { id: 7, name: 'Rose', type: 1 }, repeatEnd: true, repeatCount: 3 });
+    await new Promise(resolve => setTimeout(resolve, 90));
+    const gifts = calls.filter(c => c[0] === 'socket' && String(c[2]).includes('Rose'));
+    assert.equal(gifts.length, 1, '短連擊只應留下最終結果');
+    assert.match(String(gifts[0][2]), /送出了 Rose 3 個/);
+    assert.equal(calls.some(c => c[0] === 'notify' && String(c[2]).includes('連擊了')), false);
+});
+
+test('GIFT：final 之後才完成的 progress 不會補送', async () => {
+    const { conn, calls } = makeHarness({ giftProgressDelayMs: 10 });
+    conn.handlers.gift({ user: user('Dave'), gift: { id: 7, name: 'Rose', type: 1 }, repeatEnd: true, repeatCount: 2 });
+    await new Promise(resolve => setTimeout(resolve, 20));
+    conn.handlers.gift({ user: user('Dave'), gift: { id: 7, name: 'Rose', type: 1 }, repeatEnd: false, repeatCount: 1 });
+    await new Promise(resolve => setTimeout(resolve, 40));
+    assert.equal(calls.some(c => String(c[2]).includes('連擊了')), false);
+});
+
+test('GIFT：不再產生 5 次送禮的自動感謝訊息', async () => {
+    const { conn, calls } = makeHarness({ giftProgressDelayMs: 50 });
+    for (let index = 0; index < 5; index++) {
+        conn.handlers.gift({ user: user('Dave'), gift: { id: 7, name: 'Rose', type: 1 }, repeatEnd: true, repeatCount: 1 });
+    }
+    await new Promise(resolve => setTimeout(resolve, 80));
+    assert.equal(calls.some(c => String(c[2]).includes('謝謝支持')), false);
+    assert.equal(calls.some(c => c[1] === '感謝大哥的餽贈'), false);
 });
 
 test('STREAM_END：設定 streamEnded、取消重連並強制歸零', () => {

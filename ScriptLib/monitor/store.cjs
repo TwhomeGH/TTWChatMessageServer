@@ -220,11 +220,14 @@ class MonitorHistoryStore {
         return true;
     }
 
-    /** 每場只保留最新 maxMessagesPerSession 則。 */
+    /**
+     * 每場只保留最新 maxMessagesPerSession 則。
+     * 計數直接讀 sessions.message_count；不要每寫一則就 COUNT(*)，高頻時會拖慢歷史查詢。
+     */
     trimSession(sessionId) {
-        const count = this.db.prepare('SELECT COUNT(*) AS n FROM messages WHERE session_id=?').get(sessionId).n;
-        if (count <= this.maxMessagesPerSession) return;
-        const removed = count - this.maxMessagesPerSession;
+        const session = this.db.prepare('SELECT message_count FROM sessions WHERE id=?').get(sessionId);
+        if (!session || session.message_count <= this.maxMessagesPerSession) return;
+        const removed = session.message_count - this.maxMessagesPerSession;
         this.db.prepare(`DELETE FROM messages WHERE id IN (
             SELECT id FROM messages WHERE session_id=? ORDER BY t ASC, id ASC LIMIT ?
         )`).run(sessionId, removed);
@@ -247,8 +250,8 @@ class MonitorHistoryStore {
         return row ? this.mapSession(row) : null;
     }
 
-    mapSession(row) {
-        const platforms = this.db.prepare(`SELECT DISTINCT platform FROM messages
+    mapSession(row, knownPlatforms) {
+        const platforms = knownPlatforms || this.db.prepare(`SELECT DISTINCT platform FROM messages
             WHERE session_id=? AND platform IS NOT NULL AND platform<>''`).all(row.id).map(item => item.platform);
         return {
             id: row.id,
@@ -270,7 +273,19 @@ class MonitorHistoryStore {
     listSessions(limit = 20) {
         const rows = this.db.prepare('SELECT * FROM sessions ORDER BY started_at DESC LIMIT ?')
             .all(Math.max(1, Math.min(50, Number(limit) || 20)));
-        return rows.map(row => this.mapSession(row));
+        if (!rows.length) return [];
+        // 一次查完所有場次的平台，避免每個場次各跑一次 DISTINCT。
+        const placeholders = rows.map(() => '?').join(',');
+        const platformRows = this.db.prepare(`SELECT DISTINCT session_id, platform FROM messages
+            WHERE session_id IN (${placeholders}) AND platform IS NOT NULL AND platform<>''`)
+            .all(...rows.map(row => row.id));
+        const platformsBySession = new Map();
+        for (const item of platformRows) {
+            const list = platformsBySession.get(item.session_id) || [];
+            list.push(item.platform);
+            platformsBySession.set(item.session_id, list);
+        }
+        return rows.map(row => this.mapSession(row, platformsBySession.get(row.id) || []));
     }
 
     /**
@@ -305,7 +320,10 @@ class MonitorHistoryStore {
             params.push(String(platform));
         }
         const clause = where.join(' AND ');
-        const total = this.db.prepare(`SELECT COUNT(*) AS n FROM messages WHERE ${clause}`).get(...params).n;
+        // 無篩選時直接用場次計數，省掉每次翻頁都對整場 COUNT(*)。
+        const total = where.length === 1
+            ? session.messageCount
+            : this.db.prepare(`SELECT COUNT(*) AS n FROM messages WHERE ${clause}`).get(...params).n;
         const pages = Math.max(1, Math.ceil(total / size));
         const current = Math.max(1, Math.min(pages, Number(page) || 1));
         const rows = this.db.prepare(`SELECT * FROM messages WHERE ${clause}

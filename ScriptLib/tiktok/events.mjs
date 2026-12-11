@@ -97,27 +97,35 @@ export function registerTikTokEvents(connection, deps) {
     let memberBarkAccum = [];
     let memberBarkTimer = null;
 
-    // 點讚通知也做短時間合併，避免每個讚都推一次。
-    let likeBarkAccum = [];
-    let likeBarkTimer = null;
+    // 點讚合併：同一位使用者在一個視窗內只送一則累計 like。
+    // 逐筆送會在熱門直播變成 socket／monitor／SQLite 的灌水來源。
+    const configuredLikeFlushMs = Number(deps.likeFlushMs ?? process.env.TIKTOK_LIKE_FLUSH_MS);
+    const likeFlushMs = Number.isFinite(configuredLikeFlushMs) ? Math.max(0, configuredLikeFlushMs) : 3000;
+    let likeUsers = new Map();
+    let likeFlushTimer = null;
 
-    /** 將 3 秒內的點讚合併成一則通知；monitor 仍保留逐筆列。 */
-    function flushLikeBark() {
-        if (likeBarkAccum.length === 0) return;
-        const byUser = new Map();
-        let avatar = '';
-        for (const item of likeBarkAccum) {
-            byUser.set(item.nickname, (byUser.get(item.nickname) || 0) + item.count);
-            if (!avatar) avatar = item.avatar;
+    function scheduleLikeFlush() {
+        if (likeFlushTimer) return;
+        likeFlushTimer = setTimeout(flushLikes, likeFlushMs);
+    }
+
+    /** 把視窗內每個使用者的點讚合併成 socket 列與一則通知。 */
+    function flushLikes() {
+        likeFlushTimer = null;
+        if (likeUsers.size === 0) return;
+        const entries = [...likeUsers.values()];
+        likeUsers = new Map();
+        for (const item of entries) {
+            const mess = `喜歡你 ${item.cumulative} 次`;
+            sendCat('like', item.nickname, mess, item.avatar, "", false);
+            dedup.add(item.nickname.trim(), mess);
         }
-        const entries = [...byUser.entries()];
-        const total = entries.reduce((sum, [, count]) => sum + count, 0);
+        const total = entries.reduce((sum, item) => sum + item.delta, 0);
         const body = entries.length > 5
-            ? `${entries.slice(0, 5).map(([name, count]) => `${name} ${count} 次`).join('、')}⋯等 ${total} 次`
-            : `${entries.map(([name, count]) => `${name} ${count} 次`).join('、')}（合計 ${total} 次）`;
-        notify('❤️ 點讚', body, avatar);
-        likeBarkAccum = [];
-        likeBarkTimer = null;
+            ? `${entries.slice(0, 5).map(item => `${item.nickname} ${item.delta} 次`).join('、')}⋯等 ${total} 次`
+            : `${entries.map(item => `${item.nickname} ${item.delta} 次`).join('、')}（合計 ${total} 次）`;
+        notify('❤️ 點讚', body, entries[0].avatar);
+        logger.log(`[Like] ${entries.length} 位使用者，合計 ${total} 次`);
     }
 
     /**
@@ -154,7 +162,6 @@ export function registerTikTokEvents(connection, deps) {
         if (!userData) {
             userData = { count: 0, lastLikeTimestamp: now };
         } else if (now - userData.lastLikeTimestamp > userLikeClearTimer) {
-            writeLog("Default", `用戶 ${user} 的點讚數已超過 ${userLikeClearTimer} 秒未更新，重置計數`, "Like清空");
             userData.count = 0;
         }
 
@@ -162,53 +169,21 @@ export function registerTikTokEvents(connection, deps) {
         userData.lastLikeTimestamp = now;
         UserLikeCount.set(user, userData);
 
-        const secondsToClear = Math.ceil((userLikeClearTimer - (now - userData.lastLikeTimestamp)) / 1000);
-        writeLog("Default", `用戶 ${user} 的點讚數更新為 ${userData.count} 將於${secondsToClear}秒 後清空`, "Like累加");
-
         return userData.count;
     }
 
-    // 送禮累加狀態（依使用者，保留最多 MAX_CAPACITY 筆）。
-    let UserGiftCount = new Map();
-    const MAX_CAPACITY = 1000;
+    // 連擊進度先延後送出；若期間收到 repeatEnd，只保留最終結果。
+    // 這樣短連擊不會同時留下「連擊了」與「送出了」兩列。
+    const configuredGiftDelay = Number(deps.giftProgressDelayMs ?? process.env.TIKTOK_GIFT_PROGRESS_DELAY_MS);
+    const giftProgressDelayMs = Number.isFinite(configuredGiftDelay) ? Math.max(0, configuredGiftDelay) : 1200;
+    const giftProgressPending = new Map();
+    // 避免 progress 的非同步處理在 final 之後才完成，又補送一則過期進度。
+    const giftFinalizedAt = new Map();
+    const GIFT_FINALIZED_GUARD_MS = 3000;
 
-    /**
-     * 累計使用者送禮次數（60 秒內），並維持最大容量上限。
-     * @param {string} userId 使用者 ID。
-     * @param {number} [increment=1] 本次送禮數。
-     * @returns {number} 該使用者最新的累計送禮次數。
-     */
-    function recordGift(userId, increment = 1) {
-        const now = Date.now();
-
-        for (const [id, data] of UserGiftCount.entries()) {
-            if (now - data.lastGiftTimestamp > 60 * 1000) UserGiftCount.delete(id);
-        }
-
-        if (UserGiftCount.size >= MAX_CAPACITY) {
-            let oldestId = null;
-            let oldestTime = Infinity;
-            for (const [id, data] of UserGiftCount.entries()) {
-                if (data.lastGiftTimestamp < oldestTime) {
-                    oldestTime = data.lastGiftTimestamp;
-                    oldestId = id;
-                }
-            }
-            if (oldestId !== null) UserGiftCount.delete(oldestId);
-        }
-
-        let userData = UserGiftCount.get(userId);
-        if (!userData) {
-            userData = { count: 0, lastGiftTimestamp: now };
-        } else if (now - userData.lastGiftTimestamp > 60 * 1000) {
-            userData.count = 0;
-        }
-
-        userData.count += increment;
-        userData.lastGiftTimestamp = now;
-        UserGiftCount.set(userId, userData);
-
-        return userData.count;
+    function clearGiftProgressTimers() {
+        for (const pending of giftProgressPending.values()) clearTimeout(pending.timer);
+        giftProgressPending.clear();
     }
 
     connection.on(ControlEvent.DISCONNECTED, (e) => {
@@ -504,22 +479,23 @@ export function registerTikTokEvents(connection, deps) {
         if (!data?.user?.nickname) return;
 
         const delta = Math.max(0, Number(data.count) || 0);
+        if (delta <= 0) return;
         sessionStats.likes += delta;
-        let iconn = getTikTokProfilePic(data.user);
-        let likeCount = likeUserCount(data.user.nickname, delta);
-        let mess = `喜歡你 ${likeCount} 次`;
+        const iconn = getTikTokProfilePic(data.user);
+        const cumulative = likeUserCount(data.user.nickname, delta);
+        const key = data.user.id || data.user.displayId || data.user.nickname;
+        const existing = likeUsers.get(key);
 
-        logger.log(`${data.user.nickname} ${mess}`);
-
-        if (delta > 0) {
-            likeBarkAccum.push({ nickname: data.user.nickname, avatar: iconn, count: delta });
-            if (likeBarkTimer) clearTimeout(likeBarkTimer);
-            likeBarkTimer = setTimeout(flushLikeBark, 3000);
+        if (existing) {
+            existing.delta += delta;
+            existing.cumulative = cumulative;
+            if (!existing.avatar) existing.avatar = iconn;
+        } else {
+            likeUsers.set(key, {
+                nickname: data.user.nickname, avatar: iconn, delta, cumulative
+            });
         }
-        sendCat('like', data.user.nickname, mess, iconn, "", false);
-        dedup.add(data.user.nickname.trim(), mess);
-
-        writeLog("Default", `${data.user.nickname} ${mess}`, "Like");
+        scheduleLikeFlush();
     });
 
     safeEvent(WebcastEvent.GIFT, async data => {
@@ -530,22 +506,53 @@ export function registerTikTokEvents(connection, deps) {
         const originalGiftName = giftInfo?.name || "";
         const translatedGiftName = await giftNames.ensureGiftNameTranslation(originalGiftName);
         const giftNameForDisplay = translatedGiftName || originalGiftName;
-        let iconn = getTikTokProfilePic(data.user);
-        let giftImg = giftInfo?.icon?.urlList?.[0] || "";
+        const iconn = getTikTokProfilePic(data.user);
+        const giftImg = giftInfo?.icon?.urlList?.[0] || "";
+        const giftKey = `${data.user.id || data.user.displayId || data.user.nickname}:${giftInfo?.id || giftInfo?.name || ''}`;
 
         if (giftInfo?.type === 1 && !data.repeatEnd) {
-            // 連擊進行中 → 只發連擊進度，不回到底部
-            let mess = `連擊了 ${giftNameForDisplay} ${data.repeatCount} 個`;
-            logger.log(`連擊了 ${data.user.nickname} : ${giftNameForDisplay} x${data.repeatCount}`);
-            notify(data.user.nickname, mess, giftImg);
-            sendCat('gift', data.user.nickname, mess, iconn, giftImg, true);
-            dedup.add(data.user.nickname.trim(), mess);
-            writeLog("Default", `${data.user.nickname} ${mess}`, "Gift連擊");
+            // 連擊進行中：先延後送出；短連擊會被下面的 repeatEnd 取消。
+            const finalizedAt = giftFinalizedAt.get(giftKey) || 0;
+            if (Date.now() - finalizedAt < GIFT_FINALIZED_GUARD_MS) return;
+            const pending = giftProgressPending.get(giftKey);
+            if (pending) {
+                pending.repeatCount = data.repeatCount;
+                pending.giftNameForDisplay = giftNameForDisplay;
+                pending.iconn = iconn;
+                pending.giftImg = giftImg;
+                return;
+            }
+            const timer = setTimeout(() => {
+                const latest = giftProgressPending.get(giftKey);
+                giftProgressPending.delete(giftKey);
+                if (!latest) return;
+                const mess = `連擊了 ${latest.giftNameForDisplay} ${latest.repeatCount} 個`;
+                logger.log(`連擊了 ${latest.nickname} : ${latest.giftNameForDisplay} x${latest.repeatCount}`);
+                notify(latest.nickname, mess, latest.giftImg);
+                sendCat('gift', latest.nickname, mess, latest.iconn, latest.giftImg, true);
+                dedup.add(latest.nickname.trim(), mess);
+                writeLog("Default", `${latest.nickname} ${mess}`, "Gift連擊");
+            }, giftProgressDelayMs);
+            giftProgressPending.set(giftKey, {
+                timer, nickname: data.user.nickname, iconn, giftImg, giftNameForDisplay,
+                repeatCount: data.repeatCount
+            });
             return;
         }
 
-        // 連擊結束 / 非連擊禮物 → 送出最終通知
-        let mess = `送出了 ${giftNameForDisplay} ${data.repeatCount} 個`;
+        // 連擊結束 / 非連擊禮物：取消尚未送出的進度，只留最終結果。
+        const pending = giftProgressPending.get(giftKey);
+        if (pending) {
+            clearTimeout(pending.timer);
+            giftProgressPending.delete(giftKey);
+        }
+        giftFinalizedAt.set(giftKey, Date.now());
+        if (giftFinalizedAt.size > 200) {
+            const cutoff = Date.now() - GIFT_FINALIZED_GUARD_MS;
+            for (const [key, at] of giftFinalizedAt) if (at < cutoff) giftFinalizedAt.delete(key);
+        }
+
+        const mess = `送出了 ${giftNameForDisplay} ${data.repeatCount} 個`;
         logger.log(`送出了 ${data.user.nickname} : ${giftNameForDisplay} ${data.repeatCount} 個`);
         sessionStats.gifts += 1;
 
@@ -553,18 +560,6 @@ export function registerTikTokEvents(connection, deps) {
         sendCat('gift', data.user.nickname, mess, iconn, giftImg, true);
         dedup.add(data.user.nickname.trim(), mess);
         writeLog("Default", `${data.user.nickname} ${mess}`, "Gift");
-
-        // 累計送禮次數感謝（同一使用者 60 秒內送禮 >= 5 次）
-        let count = recordGift(data.user.displayId);
-        if (count >= 5) {
-            let thanks = `${data.user.nickname} 謝謝支持`;
-            logger.log("5次送禮感謝", data.user.nickname, thanks);
-            notify(data.user.nickname, thanks, giftImg);
-            sendCat('gift', "感謝大哥的餽贈", thanks, iconn, giftImg, true);
-            dedup.add(data.user.nickname.trim(), thanks);
-            writeLog("Default", thanks, "Gift感謝");
-            UserGiftCount.set(data.user.displayId, { count: 0, lastGiftTimestamp: Date.now() });
-        }
     });
 
     safeEvent(WebcastEvent.SHARE, data => {
@@ -638,6 +633,13 @@ export function registerTikTokEvents(connection, deps) {
 
             writeLog("Default", "直播被強行終止了 :(", "Stream Status");
         }
+        // 直播真正結束：清掉尚未送出的合併計時器，先把已累積的點讚補送。
+        clearGiftProgressTimers();
+        if (likeFlushTimer) {
+            clearTimeout(likeFlushTimer);
+            likeFlushTimer = null;
+        }
+        flushLikes();
         // 直播真正結束：取消排程中的重連，不再自動重試
         setStreamEnded();
         cancelReconnect();

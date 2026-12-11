@@ -361,6 +361,7 @@
   "monitor.history.loadError": "Failed to load history: {error}",
   "monitor.history.sessionLabel": "{date} · {platforms} · {count} messages",
   "monitor.history.status": "History mode",
+  "monitor.history.loading": "Loading history…",
   "monitor.history.noSessions": "No history sessions yet.",
   "monitor.count": "Showing {shown} / {total} messages",
   "monitor.filter.all": "All",
