@@ -91,6 +91,7 @@ function createPressureRoutes({
     socketConfigured = () => false,
     pressureSocket = () => ({ configured: false, target: '', reason: 'missing' }),
     mediaBaseUrl = () => process.env.MEDIA_BASE_URL || '',
+    log = () => {},
     spawnProcess = spawn
 } = {}) {
     let job = null;
@@ -188,6 +189,7 @@ function createPressureRoutes({
         }
         const closeInfo = `壓力測試結束：exit=${code}${signal ? ` signal=${signal}` : ''}`;
         addLog(closeInfo);
+        log(`[Pressure] 結束 profile=${job.profile} status=${job.status} exit=${code}`);
     }
 
     function startJob(options, token) {
@@ -241,6 +243,7 @@ function createPressureRoutes({
         });
         child.on('close', finishJob);
         addLog(`壓力測試開始：${options.profile} / ${options.mode} / ${options.dataset}`);
+        log(`[Pressure] 開始 profile=${options.profile} mode=${options.mode} dataset=${options.dataset} rate=${options.rate} socket=${pressureSocket().target}`);
     }
 
     function validateOptions(body) {
@@ -348,6 +351,7 @@ function createPressureRoutes({
             }
             job.stopping = true;
             addLog('已要求停止壓力測試，等待現有請求收尾…');
+            log(`[Pressure] 停止 profile=${job.profile}`);
             try { job.child.stdin.write('stop\n'); } catch { /* ignore */ }
             if (process.platform !== 'win32') {
                 try { job.child.kill('SIGINT'); } catch { /* ignore */ }

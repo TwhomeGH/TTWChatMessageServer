@@ -48,6 +48,14 @@ test('常見子程序訊息有主題分類，不再全部落在 out', () => {
     assert.equal(classifyCategory('[OUT] 關鍵字統計已同步 (完整快照，3 種留言)'), 'keyword');
 });
 
+test('過濾器、頻率與壓力測試有獨立分類與警告等級', () => {
+    assert.equal(classifyCategory('🚫 過濾器阻擋(/chat): user msg (規則: 廣告, 欄位: message)'), 'filter');
+    assert.equal(classifyLevel('🚫 過濾器阻擋(/chat): user msg'), 'warn');
+    assert.equal(classifyCategory('🚫 頻率規則阻擋(Twitch): user msg (規則: 洗頻, 欄位: throttle)'), 'throttle');
+    assert.equal(classifyCategory('🗒️ 頻率摘要: user msg'), 'throttle');
+    assert.equal(classifyCategory('[Pressure] 開始 profile=baseline mode=raw'), 'pressure');
+});
+
 test('RAW 與 MEMBER socket payload 各自分類，不再混進 [OUT]', () => {
     assert.equal(classifyCategory('[RAW] {"event":"MEMBER"}'), 'raw');
     assert.equal(classifySource('[RAW] {"event":"MEMBER"}'), 'child');

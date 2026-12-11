@@ -279,8 +279,9 @@ export function registerTikTokEvents(connection, deps) {
 
         const fr = processFilter({ user: data.user.nickname, message: "加入了" });
         if (fr.blocked) {
-            logger.log('🚫 過濾器阻擋:', data.user.nickname, "加入了", `(規則: ${fr.reason})`);
-            writeLog("Default", `過濾器阻擋訊息: ${data.user.nickname} : 加入了 (規則: ${fr.reason})`, "FilterBlocked");
+            const filterLabel = fr.field === 'throttle' ? '頻率規則阻擋' : '過濾器阻擋';
+            logger.log(`🚫 ${filterLabel}:`, data.user.nickname, "加入了", `(規則: ${fr.reason}, 欄位: ${fr.field || '—'})`);
+            writeLog("Default", `${filterLabel}訊息: ${data.user.nickname} : 加入了 (規則: ${fr.reason})`, "FilterBlocked");
             dedup.add(data.user.nickname.trim(), "加入了");
             return;
         }
@@ -366,8 +367,9 @@ export function registerTikTokEvents(connection, deps) {
         const fr = processFilter({ user: data.user.nickname, message: data.content });
         if (fr.blocked) {
             reportFiltered(fr, { platform: 'TikTok', id: data.msgId || data.common?.msgId, sentAt: data.createTime || data.common?.createTime, userId: data.user?.userId || data.user?.id, user: data.user.nickname, message: data.content });
-            logger.log('🚫 過濾器阻擋:', data.user.nickname, data.content, `(規則: ${fr.reason})`);
-            writeLog("Default", `過濾器阻擋訊息: ${data.user.nickname} : ${data.content} (規則: ${fr.reason})`, "FilterBlocked");
+            const filterLabel = fr.field === 'throttle' ? '頻率規則阻擋' : '過濾器阻擋';
+            logger.log(`🚫 ${filterLabel}:`, data.user.nickname, data.content, `(規則: ${fr.reason}, 欄位: ${fr.field || '—'})`);
+            writeLog("Default", `${filterLabel}訊息: ${data.user.nickname} : ${data.content} (規則: ${fr.reason})`, "FilterBlocked");
             dedup.add(data.user.nickname.trim(), data.content.trim());
             chatStats?.dropped('tiktok', 'filtered', chatInfo);
             return;

@@ -180,8 +180,9 @@ export async function startKickChat(deps) {
         const fr = filter({ user: userName, message });
         if (fr.blocked) {
             reportFiltered(fr, { platform: 'Kick', id: data.id, userId: data.sender?.id, user: userName, sentAt: data.created_at, message });
-            logger.info('🚫 過濾器阻擋(Kick):', userName, message, `(規則: ${fr.reason})`);
-            writeLog("Default", `過濾器阻擋(Kick): ${userName} : ${message} (規則: ${fr.reason})`, "Filter");
+            const filterLabel = fr.field === 'throttle' ? '頻率規則阻擋' : '過濾器阻擋';
+            logger.info(`🚫 ${filterLabel}(Kick):`, userName, message, `(規則: ${fr.reason}, 欄位: ${fr.field || '—'})`);
+            writeLog("Default", `${filterLabel}(Kick): ${userName} : ${message} (規則: ${fr.reason})`, "Filter");
             chatStats?.dropped('kick', 'filtered', chatInfo);
             return;
         }

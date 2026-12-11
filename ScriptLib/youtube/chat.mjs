@@ -176,8 +176,9 @@ function handleYoutubeText(payload, deps, transport = 'native') {
     const fr = filter({ user, message });
     if (fr.blocked) {
         reportFiltered(fr, event);
-        console.info('🚫 過濾器阻擋(Youtube):', user, message, `(規則: ${fr.reason})`);
-        writeLog("Default", `過濾器阻擋(Youtube): ${user} : ${message} (規則: ${fr.reason})`, "Filter");
+        const filterLabel = fr.field === 'throttle' ? '頻率規則阻擋' : '過濾器阻擋';
+        console.info(`🚫 ${filterLabel}(Youtube):`, user, message, `(規則: ${fr.reason}, 欄位: ${fr.field || '—'})`);
+        writeLog("Default", `${filterLabel}(Youtube): ${user} : ${message} (規則: ${fr.reason})`, "Filter");
         chatStats?.dropped('youtube', 'filtered', chatInfo);
         return;
     }

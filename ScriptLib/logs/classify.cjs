@@ -9,6 +9,10 @@ const CATEGORY_RULES = [
     ['raw', /^\[RAW\]/i],
     ['member', /\[MEMBER\]|加入了$/i],
     ['autoclip', /\[AutoClip\]|AutoClip|剪輯/i],
+    // 過濾與頻率是兩個不同排查主題；必須排在平台與 chat 之前。
+    ['throttle', /Throttle|頻率摘要|頻率規則|頻率限制|節流/i],
+    ['filter', /過濾器阻擋|FilterBlocked|過濾規則|訊息過濾器|過濾器/i],
+    ['pressure', /\[Pressure\]|壓力測試/i],
     ['tiktok', /\[TikTok\]|TikTok|Webcast|signer|簽名|签名|Connected to roomId|直播.*結束|直播間|Stream ended/i],
     ['twitch', /\[Twitch\]|Twitch|G#clip|G#Ad/i],
     ['kick', /\[Kick\]|Kick/i],
@@ -23,7 +27,7 @@ const CATEGORY_RULES = [
     ['platform', /\[Platform\]|\[PLATFORM\]|平台/i],
     ['transport', /\[Transport\]|\[TRANSPORT\]|收發|ntfy|Bark|STATE View/i],
     ['sponsor', /\[Sponsor\]|sponsor|贊助|AdOverlay/i],
-    ['chat', /Chat:|聊天|過濾器|Filter|過濾|收到 JSON 訊息|發送 JSON 訊息|StreamMessage/i],
+    ['chat', /Chat:|聊天|收到 JSON 訊息|發送 JSON 訊息|StreamMessage/i],
     ['gift', /\[Gift\]|gift|禮物|送禮|送出了|連擊了/i],
     ['like', /喜歡你|點讚|Like累加/i],
     ['viewers', /CacheUserNum|CacheUserList|Viewer Count|userNum|userList/i],
@@ -55,7 +59,7 @@ function classifyCategory(text = '') {
 function classifyLevel(text = '') {
     const value = String(text);
     if (/^\[ERR\]|❌|\b(?:Error|error|Exception|exception|失敗)\b/.test(value)) return 'error';
-    if (/⚠️|警告|warn/i.test(value)) return 'warn';
+    if (/⚠️|警告|warn|🚫|頻率規則阻擋|過濾器阻擋/i.test(value)) return 'warn';
     if (/^\[RAW\]|^\[OUT\]|^\[DEBUG\]|debug/i.test(value)) return 'debug';
     return 'info';
 }

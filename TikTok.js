@@ -723,7 +723,8 @@ process.stdin.on('data', async (chunk) => {
                 const fr = processFilter({ user: json.user, message: json.message });
                 const skippedNotify = { status: 'skipped', channels: [] };
                 if (fr.blocked) {
-                    console.log('🚫 過濾器阻擋(來自Server):', json.user, json.message, `(規則: ${fr.reason})`);
+                    const filterLabel = fr.field === 'throttle' ? '頻率規則阻擋' : '過濾器阻擋';
+                    console.log(`🚫 ${filterLabel}(來自Server):`, json.user, json.message, `(規則: ${fr.reason}, 欄位: ${fr.field || '—'})`);
                     if (trackChat) chatStats.dropped(chatPlatform, 'filtered', chatInfo);
                     reportTestResult(json.testId, 'filtered', 0, skippedNotify);
                     return;

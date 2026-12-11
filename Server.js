@@ -482,7 +482,8 @@ const pressureRoutes = require('./PressureRoutes.cjs').createPressureRoutes({
     socketConfigured: () => Boolean(process.env.SOCKET_API || process.env.SOCKET_APIS),
     pressureSocket: pressureSocketInfo,
     // 使用 MediaCache 實際解析出的 LAN URL，避免未設定環境變數時頁面誤顯示 X。
-    mediaBaseUrl: () => defaultMediaCache.baseUrl
+    mediaBaseUrl: () => defaultMediaCache.baseUrl,
+    log: (line) => pushLog(line)
 });
 
 
@@ -976,7 +977,8 @@ const server = http.createServer((req, res) => {
                 if (fr.blocked) {
                     // 另記一筆 filter 事件：只進攔截率／廣告比例，不算聊天數（chat 已在上面記過）。
                     require('./TrafficRoutes.cjs').traffic.record({ ...data, type: 'filter', rule: fr.reason, ad: fr.ad === true });
-                    pushLog('🚫 過濾器阻擋(/chat):', user, message, `(規則: ${fr.reason})`);
+                    const filterLabel = fr.field === 'throttle' ? '頻率規則阻擋' : '過濾器阻擋';
+                    pushLog(`🚫 ${filterLabel}(/chat):`, user, message, `(規則: ${fr.reason}, 欄位: ${fr.field || '—'})`);
                     if (testId) pushTestResult({ testId, status: 'filtered', remainingMs: 0, notify: { status: 'skipped', channels: [] } });
                     res.writeHead(200);
                     res.end("Filtered");

@@ -1,5 +1,28 @@
 # ChangeHistory
 
+## 2026.12.11 過濾器與頻率規則獨立日誌分類
+
+**類型**: 改善 · **檔案**: `ScriptLib/logs/classify.cjs`、`Server.js`、`TikTok.js`、`ScriptLib/tiktok/events.mjs`、`ScriptLib/twitch/chat.mjs`、`ScriptLib/kick/chat.mjs`、`ScriptLib/youtube/chat.mjs`、`ScriptLib/odysee/chat.mjs`、`PressureRoutes.cjs`、`Test/log_store.test.cjs`、`Docs/LOGS.md`
+
+### 原因
+
+`🚫 過濾器阻擋` 原本被歸到 `chat`，`頻率摘要` 沒有分類；壓力測試又沒有開始／結束日誌，導致排查時 `/logs` 幾乎空白，看不出是被內容規則或 throttle 攔下。
+
+### 修改
+
+- 新增 `filter`、`throttle`、`pressure` 三個日誌分類，排在平台與 `chat` 之前。
+- `🚫`、`過濾器阻擋`、`頻率規則阻擋` 標為 `warn`。
+- 各平台過濾日誌補上 `欄位: message／user／throttle`；`/chat` 與 TikTok 子程序可區分內容規則與頻率規則。
+- `PressureRoutes` 開始／停止／結束寫入 `[Pressure]` 日誌；`/logs?category=pressure` 可看到 job 生命週期。
+- `Test/log_store.test.cjs` 補分類與等級回歸。
+
+### 驗證
+
+- `Test/log_store.test.cjs`、TikTok events、Kick／Twitch chat 共 36 項全過。
+- `npm run test:core`：418 項全過；`npm run lint`、`npm run check:css` 通過。
+
+---
+
 ## 2026.12.11 壓力測試改為專用 Socket 隔離
 
 **類型**: 重構 · **檔案**: `ScriptLib/pressure/profiles.cjs`、`scripts/replykit-pressure.mjs`、`SocketTestRoutes.cjs`、`TikTok.js`、`PressureRoutes.cjs`、`Server.js`、`assets/pressure.js`、`pressure.html`、`.env.example`、`Test/pressure_routes.test.cjs`、`Test/pressure_ui.cjs`、`Test/socket_test_routes.test.cjs`、`Test/replykit_pressure.test.mjs`、`Docs/REPLYKIT_PRESSURE_TEST.md`、`Docs/WEB_UI.md`、`Docs/TEST_FILES_REFERENCE.md`、`TestData/ReplyKitPressure/README.md`

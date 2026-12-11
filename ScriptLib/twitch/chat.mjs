@@ -117,8 +117,9 @@ export async function onChat(event, deps) {
     const fr = deps.processFilter({ user: event.chatterDisplayName, message: event.messageText });
     if (fr.blocked) {
         deps.reportFiltered(fr, { platform: 'Twitch', id: event.messageId, userId: event.chatterId, user: event.chatterDisplayName, message: event.messageText });
-        deps.logger.log('🚫 過濾器阻擋(Twitch):', event.chatterDisplayName, event.messageText, `(規則: ${fr.reason})`);
-        deps.writeLog("Default", `過濾器阻擋(Twitch): ${event.chatterDisplayName} : ${event.messageText} (規則: ${fr.reason})`, "Filter");
+        const filterLabel = fr.field === 'throttle' ? '頻率規則阻擋' : '過濾器阻擋';
+        deps.logger.log(`🚫 ${filterLabel}(Twitch):`, event.chatterDisplayName, event.messageText, `(規則: ${fr.reason}, 欄位: ${fr.field || '—'})`);
+        deps.writeLog("Default", `${filterLabel}(Twitch): ${event.chatterDisplayName} : ${event.messageText} (規則: ${fr.reason})`, "Filter");
         deps.chatStats?.dropped('twitch', 'filtered', chatInfo);
 
         return;
