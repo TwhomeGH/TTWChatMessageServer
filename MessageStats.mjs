@@ -43,6 +43,8 @@ export class MessageStats {
         const receivedAt = messageTime(meta.receivedAt) ?? Date.now();
         const sentAt = messageTime(meta.sentAt);
         const source = normalizeSource(meta);
+        // 合成測試訊息只供顯示／壓力測試，不能污染關鍵字統計。
+        if (source.isTest) return null;
         const { platform, transport } = source;
         const id = meta.id == null ? null : String(meta.id);
         const key = id ? `${source.isTest ? 'test:' : ''}${platform}:${id}` : randomUUID();

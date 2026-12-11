@@ -1,5 +1,26 @@
 # ChangeHistory
 
+## 2026.12.11 壓力測試統計隔離
+
+**類型**: 修正 · **檔案**: `MessageStats.mjs`、`ScriptLib/audience/tracker.cjs`、`Test/message_source.test.mjs`、`Test/audience_tracker.test.cjs`、`Docs/REPLYKIT_PRESSURE_TEST.md`
+
+### 原因
+
+`isTest: true` 原本已被 traffic、monitor 歷史與 AutoClip 熱度排除，但仍會進入 `MessageStats`（keyword 統計）與 audience tracker，導致壓力測試或測試中心訊息污染常客與關鍵字排行。
+
+### 修改
+
+- `MessageStats.record` 在正規化來源後直接忽略 `isTest`。
+- `audience.observe` 在第一行忽略 `entry.isTest === true`，不建立使用者、出席或別名資料。
+- 補測試：`isTest` 不進 MessageStats、不建立常客資料；真實訊息仍正常計入。
+
+### 驗證
+
+- `node --test Test/message_source.test.mjs Test/audience_tracker.test.cjs`：14 項全過。
+- `npm run test:core`：413 項全過；`npm run lint` 通過。
+
+---
+
 ## 2026.12.11 ReplyKit 壓力測試 Phase 2：`/pressure` 專用頁
 
 **類型**: 功能 · **檔案**: `PressureRoutes.cjs`、`pressure.html`、`assets/pressure.js`、`assets/pressure.css`、`ScriptLib/pressure/profiles.cjs`、`Server.js`、`WebAssets.cjs`、`runtime.html`、`lang/*.json`、`Test/pressure_routes.test.cjs`、`Test/pressure_ui.cjs`、`Docs/REPLYKIT_PRESSURE_TEST.md`

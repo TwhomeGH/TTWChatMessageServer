@@ -231,6 +231,7 @@ POST /api/pressure/stop
 - 頁面顯示前置條件（TikTok 子程序、Socket 設定、MediaCache）、目前 profile、進度、TTW Socket sent／queued／dropped／reconnects 與最近日誌。
 - 停止會先送 CLI `stop`，讓既有請求收尾；Windows 不依賴 SIGINT。
 - 不提供匿名或本機免登入入口。壓力測試會產生實際負載，登入是必要邊界。
+- `isTest: true` 訊息不會寫入 keyword 統計、audience 常客、traffic 場次、AutoClip 熱度或 monitor 歷史；只會出現在即時 monitor、Socket 輸出與壓力測試頁。MediaCache 仍可能快取測試圖片，之後由 LRU 清理。
 
 ## Payload 契約
 

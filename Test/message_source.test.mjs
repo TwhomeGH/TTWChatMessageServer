@@ -29,6 +29,14 @@ test('ID-less cross-transport fallback is scoped to platform, user and content',
     assert.ok(stats.record('same', { platform: 'TikTok', user: 'two', transport: 'api' }));
     assert.ok(stats.record('same', { platform: 'TikTok', user: 'one', transport: 'userscript' }));
 });
+test('isTest 訊息不進入 MessageStats 關鍵字統計', () => {
+    const stats = new MessageStats();
+    assert.equal(stats.record('壓力測試訊息', { platform: 'Twitch', id: 'test-1', isTest: true }), null);
+    assert.equal(stats.all().length, 0);
+    assert.ok(stats.record('真實訊息', { platform: 'Twitch', id: 'real-1' }));
+    assert.equal(stats.all().length, 1);
+});
+
 test('different real IDs do not collapse; test IDs cannot consume real-message IDs', () => {
     const stats = new MessageStats();
     stats.record('same', { platform: 'Twitch', id: '1', user: 'one', transport: 'api' });

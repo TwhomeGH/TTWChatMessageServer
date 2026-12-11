@@ -287,6 +287,8 @@ function createAudienceTracker({
     };
 
     const observe = entry => {
+        // 壓力測試／測試中心訊息不可建立常客資料。
+        if (entry?.isTest === true) return null;
         const platform = platformName(entry?.platform);
         const user = identity(entry);
         if (!platform || !user) return null;

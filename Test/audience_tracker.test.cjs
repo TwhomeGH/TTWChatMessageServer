@@ -30,6 +30,16 @@ function fixture(t) {
     return { tracker, sessions, entry, setNow: value => { now = value; } };
 }
 
+test('isTest 訊息不會建立常客資料', t => {
+    const f = fixture(t);
+    const result = f.tracker.observe(f.entry(5, 'chat', '壓力測試', {
+        isTest: true,
+        message: '壓力測試訊息'
+    }));
+    assert.equal(result, null);
+    assert.equal(f.tracker.details('TikTok', '壓力測試'), null);
+});
+
 test('常客分數按出席、連續、廣度、互動與送禮計算', t => {
     const f = fixture(t);
     for (const session of [3, 4, 5]) {
