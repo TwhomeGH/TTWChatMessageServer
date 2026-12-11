@@ -87,6 +87,13 @@ test('preview 顯示固定素材與訊息樣本，不是隨機挑選', async () 
     assert.ok(preview.samples.length > 0);
     assert.ok(preview.assets.length > 0);
     assert.ok(preview.assets.every(asset => asset.mediaUrl.startsWith('http://192.168.0.102:3332/media/')));
+
+    const ad = JSON.parse((await request(pressure.serve, { url: '/api/pressure/preview?profile=ad' })).body).preview;
+    assert.match(ad.samples[0].message, /贊助訊息/);
+    assert.equal(ad.samples[0].kind, 'ad');
+
+    const burst = JSON.parse((await request(pressure.serve, { url: '/api/pressure/preview?profile=burst' })).body).preview;
+    assert.equal(burst.samples.some(sample => sample.kind === 'ad'), false);
 });
 
 test('啟動會 spawn CLI、帶入 profile 與登入 token，完成後回傳 JSON 摘要', async () => {

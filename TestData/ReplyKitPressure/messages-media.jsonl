@@ -17,4 +17,3 @@
 {"kind":"chat","user":"媒體測試 0017","message":"第二個 data URI","dataUri":true,"platform":"Unknown"}
 {"kind":"chat","user":"媒體測試 0018","message":"無頭像","noAvatar":true,"platform":"Unknown"}
 {"kind":"join","user":"媒體測試加入 0019","message":"來了","asset":"avatar-neuro2","entrySource":"replykit-pressure","platform":"Unknown"}
-{"kind":"ad","user":"壓力測試廣告 0020","text":"贊助訊息 {{media:avatar-cafe}}","iconAsset":"avatar-cafe","platform":"Unknown"}

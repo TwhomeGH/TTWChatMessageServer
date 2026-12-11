@@ -49,6 +49,7 @@ TestData/ReplyKitPressure/
 ├─ manifest.json
 ├─ messages-normal.jsonl
 ├─ messages-media.jsonl
+├─ messages-ad.jsonl
 ├─ messages-burst.jsonl
 ├─ messages-boundary.jsonl
 └─ README.md
@@ -149,7 +150,7 @@ node scripts/replykit-pressure.mjs \
 
 | 參數 | 說明 |
 | --- | --- |
-| `--profile` | `baseline`／`sustained`／`high`／`burst`／`boundary`／`reconnect` |
+| `--profile` | `baseline`／`sustained`／`high`／`ad`／`burst`／`boundary`／`reconnect` |
 | `--mode` | `chat`（走 `/chat`，僅 `StreamMessage`／`audience`）或 `raw`（走 `/api/socket/test`，可送 `AdOverlay`） |
 | `--rate` | 每秒訊息數；0 表示不限速 |
 | `--duration` | 秒數；與 `--messages` 擇一 |
@@ -176,7 +177,8 @@ node scripts/replykit-pressure.mjs \
 | `baseline` | `/chat` | 1 msg/s × 120s | 正常聊天基線 |
 | `sustained` | `/chat` | 10 msg/s × 300s | 持續聊天與 TTS／PiP |
 | `high` | raw | 50 msg/s × 120s | Socket 接收上限與佇列 |
-| `burst` | raw | 500 筆一次送出 | 瞬間背壓與丟棄行為 |
+| `ad` | raw | 4 筆 × 1 msg/s | AdOverlay 單獨驗證；廣告不是爆量聊天 |
+| `burst` | raw | 500 筆一次送出 | 只送爆量聊天，瞬間背壓與丟棄行為 |
 | `boundary` | raw／`/chat` | 接近 256 KiB／1 MiB 邊界 | 大訊息、圖片、長文字 |
 | `reconnect` | raw | 送 30 秒後中斷連線／重啟 | 重連與 listener 恢復 |
 
@@ -370,6 +372,7 @@ ReplyKit listener 仍 ready
 - [x] `TestData/ReplyKitPressure/manifest.json`
 - [x] `messages-normal.jsonl`
 - [x] `messages-media.jsonl`
+- [x] `messages-ad.jsonl`
 - [x] `messages-burst.jsonl`
 - [x] `messages-boundary.jsonl`
 - [x] `scripts/replykit-pressure.mjs`

@@ -29,7 +29,7 @@ test('manifest 素材存在、URL hash 與預期 media URL 一致', () => {
 });
 
 test('所有 JSONL 都有非空訊息與有效 asset 參照', () => {
-    for (const name of ['messages-normal.jsonl', 'messages-media.jsonl', 'messages-burst.jsonl', 'messages-boundary.jsonl']) {
+    for (const name of ['messages-normal.jsonl', 'messages-media.jsonl', 'messages-ad.jsonl', 'messages-burst.jsonl', 'messages-boundary.jsonl']) {
         const rows = dataset(name);
         assert.ok(rows.length > 0, name);
         for (const row of rows) {
@@ -81,13 +81,15 @@ test('媒體訊息解析 asset、內嵌圖片、data URI 與失效 URL', () => {
         { assets: resolved.assets, special: resolved.special, runId: 'run' });
     assert.equal(invalid.img, resolved.special.invalidUrl);
 
-    const ad = buildPayload(byUser('壓力測試廣告 0020'), 5,
+    const adRows = dataset('messages-ad.jsonl');
+    const ad = buildPayload(adRows[0], 5,
         { assets: resolved.assets, special: resolved.special, runId: 'run' });
     assert.equal(ad.type, 'AdOverlay');
     assert.equal(ad.isTest, true);
     assert.equal(ad.useTTS, false);
     assert.match(ad.iconURL, /^https:\/\/cdn\.jsdelivr\.net\//);
     assert.doesNotMatch(ad.text, /\{\{media:/);
+    assert.equal(dataset('messages-burst.jsonl').some(row => row.kind === 'ad'), false);
 });
 
 test('邊界訊息不會超過單筆 256 KiB，且 ID 唯一', () => {
@@ -114,6 +116,10 @@ test('CLI profile 與覆寫參數可重現固定基線', () => {
     assert.equal(burst.mode, 'raw');
     assert.equal(burst.rate, 0);
     assert.equal(burst.messages, 500);
+    const ad = parseArgs(['--profile', 'ad']);
+    assert.equal(ad.mode, 'raw');
+    assert.equal(ad.messages, 4);
+    assert.equal(ad.dataset, 'messages-ad.jsonl');
     const overridden = parseArgs(['--profile', 'baseline', '--messages', '30']);
     assert.equal(overridden.messages, 30);
     assert.equal(overridden.duration, null);

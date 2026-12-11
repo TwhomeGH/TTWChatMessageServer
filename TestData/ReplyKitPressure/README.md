@@ -8,8 +8,9 @@
 | --- | --- |
 | `manifest.json` | 圖片素材、公開來源 URL 與預期 TTW `/media` URL |
 | `messages-normal.jsonl` | 一般聊天、重複文字、加入事件 |
-| `messages-media.jsonl` | 頭像、禮物圖、內嵌圖片、失效 URL、data URI、AdOverlay |
-| `messages-burst.jsonl` | 瞬間爆量用模板，runner 會循環到指定筆數 |
+| `messages-media.jsonl` | 頭像、禮物圖、內嵌圖片、失效 URL、data URI |
+| `messages-ad.jsonl` | AdOverlay 專用：含 icon、無 icon、內嵌圖片與長文字 |
+| `messages-burst.jsonl` | 只含爆量聊天訊息；runner 會循環到指定筆數，不混入 AdOverlay |
 | `messages-boundary.jsonl` | 長文字與接近單筆上限的訊息 |
 
 ## 圖片來源

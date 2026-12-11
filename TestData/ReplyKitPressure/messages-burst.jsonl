@@ -6,5 +6,5 @@
 {"kind":"chat","user":"爆量測試 0006","message":"爆量訊息 0006","platform":"Unknown"}
 {"kind":"chat","user":"爆量測試 0007","message":"爆量訊息 0007","platform":"Unknown"}
 {"kind":"chat","user":"爆量測試 0008","message":"爆量訊息 0008","platform":"Unknown"}
-{"kind":"join","user":"爆量加入 0009","message":"來了","entrySource":"replykit-pressure","platform":"Unknown"}
-{"kind":"ad","user":"爆量廣告 0010","text":"爆量廣告訊息","platform":"Unknown"}
+{"kind":"chat","user":"爆量測試 0009","message":"爆量訊息 0009","platform":"Unknown"}
+{"kind":"chat","user":"爆量測試 0010","message":"爆量訊息 0010","platform":"Unknown"}

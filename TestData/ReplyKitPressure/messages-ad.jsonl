@@ -1,0 +1,4 @@
+{"kind":"ad","user":"壓力測試廣告 0001","text":"贊助訊息：含 icon 的正常案件","iconAsset":"avatar-cafe","platform":"Unknown"}
+{"kind":"ad","user":"壓力測試廣告 0002","text":"贊助訊息：沒有 icon 的案件","platform":"Unknown"}
+{"kind":"ad","user":"壓力測試廣告 0003","text":"贊助訊息：文字含內嵌圖片 {{media:avatar-tea}}","iconAsset":"avatar-tea","platform":"Unknown"}
+{"kind":"ad","user":"壓力測試廣告 0004","text":"贊助訊息：長文字與禮物圖測試，確認 AdOverlay 不因圖片或長文卡住。","iconAsset":"gift-rose","platform":"Unknown"}

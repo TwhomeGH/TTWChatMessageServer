@@ -35,6 +35,14 @@ const PROFILES = {
         rate: 0,
         messages: 500
     },
+    ad: {
+        label: 'AdOverlay 單獨',
+        description: '4 筆贊助 overlay，走 raw；廣告不是爆量聊天，單獨驗證 icon／文字。',
+        mode: 'raw',
+        dataset: 'messages-ad.jsonl',
+        rate: 1,
+        messages: 4
+    },
     boundary: {
         label: '大小邊界',
         description: '長文字與接近 256 KiB 的訊息，走 raw。',
@@ -56,7 +64,8 @@ const PROFILES = {
 const DATASETS = [
     { id: 'messages-normal.jsonl', label: '一般聊天', mode: 'chat' },
     { id: 'messages-media.jsonl', label: '媒體／圖片／data URI', mode: 'chat' },
-    { id: 'messages-burst.jsonl', label: '爆量模板', mode: 'raw' },
+    { id: 'messages-ad.jsonl', label: 'AdOverlay 單獨', mode: 'raw' },
+    { id: 'messages-burst.jsonl', label: '爆量聊天', mode: 'raw' },
     { id: 'messages-boundary.jsonl', label: '大小邊界', mode: 'raw' }
 ];
 

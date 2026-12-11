@@ -125,7 +125,7 @@
             const refs = (sample.assets?.length ? sample.assets : [sample.asset]).filter(Boolean);
             meta.textContent = `[${sample.kind}] ${sample.user || '—'}${refs.length ? ` · ${refs.join(', ')}` : ''}${sample.padding ? ` · +${sample.padding} 字` : ''}`;
             const message = document.createElement('div');
-            message.textContent = sample.message || '（AdOverlay／無文字）';
+            message.textContent = sample.message || '（無文字）';
             row.append(meta, message);
             return row;
         }));

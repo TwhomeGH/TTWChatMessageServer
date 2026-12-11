@@ -327,7 +327,7 @@ function makeSidecar(file) {
 function printHelp() {
     console.log(`用法：node scripts/replykit-pressure.mjs [選項]
 
-  --profile baseline|sustained|high|burst|boundary|reconnect
+  --profile baseline|sustained|high|ad|burst|boundary|reconnect
   --mode chat|raw
   --dataset <file.jsonl>
   --rate <每秒訊息數；0=不限速>
