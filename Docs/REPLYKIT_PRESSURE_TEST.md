@@ -134,14 +134,16 @@ OtherTool/Gift100.jpeg
 新增一支可重複執行的 CLI，例如：
 
 ```bash
-node Scripts/replykit-pressure.mjs \
+node scripts/replykit-pressure.mjs \
   --profile sustained \
   --mode chat \
   --rate 20 \
   --duration 300 \
-  --target http://192.168.x.x:9322 \
+  --target http://127.0.0.1:3332 \
   --dataset TestData/ReplyKitPressure/messages-normal.jsonl
 ```
+
+`--target` 是 TTW 主服務，不是 ReplyKit；ReplyKit 目標仍由 `SOCKET_API` 決定。`raw` 模式需要 `--token` 或 `TTW_AUTH_TOKEN`（主服務登入 cookie）；`/chat` 不需要。
 
 建議參數：
 
@@ -186,6 +188,33 @@ Node.js：最多 200 筆、合計 1 MiB、30 秒有效
 ```
 
 如果測試速率超過這個上限，先丟棄的是 TTW 佇列，不是 ReplyKit。`high`／`burst` 必須同時記錄 TTW `[Socket] queued=… dropped=…`，否則不能把結果解讀成 ReplyKit 的問題。
+
+## Phase 1 已提供
+
+```text
+TestData/ReplyKitPressure/manifest.json
+TestData/ReplyKitPressure/messages-*.jsonl
+scripts/replykit-pressure.mjs
+Test/replykit_pressure.test.mjs
+```
+
+執行範例：
+
+```bash
+# 一般聊天基線（不需要登入 token）
+node scripts/replykit-pressure.mjs --profile baseline --messages 3 --rate 1
+
+# raw Socket；需要主服務登入 cookie
+node scripts/replykit-pressure.mjs --profile high --mode raw --token "<authToken>"
+
+# 邊界／爆量
+node scripts/replykit-pressure.mjs --profile boundary
+node scripts/replykit-pressure.mjs --profile burst
+```
+
+`manifest.json` 的 `sourceUrl` 使用本 repo 的 jsDelivr 公開路徑；runner 依 `MEDIA_BASE_URL`（或自動偵測區網 IP）解析出預期 `/media/<hash>.<ext>`，不把 `127.0.0.1` 寫進給 ReplyKit 的 URL。媒體 profile 預設會先暖機，確認圖片已進 MediaCache 再開始計時；可用 `--no-warmup` 跳過。
+
+每次執行有唯一 `runId`，`testId`／`msgId` 都帶本次前綴；`--replykit-log` 可輸出發送時間 sidecar，方便和 ReplyKit 的 `[SocketServerHealth]` 對照。
 
 ## Payload 契約
 
@@ -319,15 +348,16 @@ ReplyKit listener 仍 ready
 
 ## 交付清單
 
-- [ ] `TestData/ReplyKitPressure/manifest.json`
-- [ ] `messages-normal.jsonl`
-- [ ] `messages-media.jsonl`
-- [ ] `messages-burst.jsonl`
-- [ ] `messages-boundary.jsonl`
-- [ ] `Scripts/replykit-pressure.mjs`
-- [ ] `Test/replykit_pressure.test.mjs`（至少驗證 payload 產生、ID 唯一、`isTest` 與大小限制）
-- [ ] `Docs/REPLYKIT_PRESSURE_TEST.md`（本文件）
-- [ ] 一份實際跑完的 JSON 報告與兩端 log 檔名
+- [x] `TestData/ReplyKitPressure/manifest.json`
+- [x] `messages-normal.jsonl`
+- [x] `messages-media.jsonl`
+- [x] `messages-burst.jsonl`
+- [x] `messages-boundary.jsonl`
+- [x] `scripts/replykit-pressure.mjs`
+- [x] `Test/replykit_pressure.test.mjs`（payload 產生、ID 唯一、`isTest`、`testDispatch` 與大小限制）
+- [x] `Docs/REPLYKIT_PRESSURE_TEST.md`（本文件）
+- [ ] 一份實際跑完的 JSON 報告與兩端 log 檔名（需 ReplyKit 實機）
+- [ ] `/pressure` 專用頁（Phase 2）
 
 ## 不在這份需求內
 

@@ -1,0 +1,8 @@
+{"kind":"chat","user":"邊界測試 0500","message":"長文字 500：","padding":500,"platform":"Unknown"}
+{"kind":"chat","user":"邊界測試 1000","message":"長文字 1000：","padding":1000,"platform":"Unknown"}
+{"kind":"chat","user":"邊界測試 2000","message":"長文字 2000：","padding":2000,"platform":"Unknown"}
+{"kind":"chat","user":"邊界測試 10000","message":"長文字 10000：","padding":10000,"platform":"Unknown"}
+{"kind":"chat","user":"邊界測試 60000","message":"長文字 60000：","padding":60000,"platform":"Unknown"}
+{"kind":"chat","user":"邊界測試 200000","message":"接近單筆上限：","padding":200000,"platform":"Unknown"}
+{"kind":"chat","user":"邊界圖片","message":"邊界大圖頭像","asset":"avatar-haa","platform":"Unknown"}
+{"kind":"chat","user":"邊界 data URI","message":"邊界前的 data URI","dataUri":true,"platform":"Unknown"}

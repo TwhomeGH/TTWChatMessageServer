@@ -1,5 +1,31 @@
 # ChangeHistory
 
+## 2026.12.11 ReplyKit 壓力測試 Phase 1：資料與 CLI
+
+**類型**: 功能 · **檔案**: `TestData/ReplyKitPressure/*`、`scripts/replykit-pressure.mjs`、`Test/replykit_pressure.test.mjs`、`package.json`、`Docs/REPLYKIT_PRESSURE_TEST.md`、`Docs/TEST_FILES_REFERENCE.md`、`Server.js`、`TikTok.js`
+
+### 內容
+
+- 新增壓力測試資料：manifest、normal／media／burst／boundary JSONL，涵蓋文字、emoji、加入事件、頭像、禮物圖、內嵌圖片、舊式無副檔名、失效 URL、非圖片、data URI、AdOverlay、長文字與接近單筆上限。
+- 圖片不複製進 Git；manifest 使用本 repo 的 jsDelivr 公開路徑，TTW MediaCache 下載後改寫成 `MEDIA_BASE_URL/media/<hash>.<ext>`。
+- 新增 `scripts/replykit-pressure.mjs`：
+  - `baseline`／`sustained`／`high`／`burst`／`boundary`／`reconnect` profiles。
+  - `chat` 走 `/chat`，`raw` 走 `/api/socket/test`。
+  - 固定 `isTest: true`、`testDispatch.notify=false`、`useTTS=false`，每筆唯一 `testId`／`msgId`。
+  - 訂閱 `/status/stream/test-results` 對回 sent／duplicate／filtered／ignored／offline／noendpoints。
+  - 可選暖機、`--replykit-log` sidecar、`--json` 摘要、SIGINT 停止。
+  - 結束時可讀 IPC `socket` 診斷，附上 TTW sent／queued／dropped／reconnects。
+- `package.json` 新增 `npm run pressure`。
+- `/chat` 與 TikTok.js 對 `isTest` 訊息不再把完整 JSON body 寫進日誌，避免高頻測試洗版。
+
+### 驗證
+
+- `node --test Test/replykit_pressure.test.mjs`：6 項全過。
+- 實際 `--profile baseline --messages 3 --rate 1` 可完成 3 筆 HTTP 送出；目前 TikTok 子程序離線時正確回報 `offline:3`，JSON 摘要含 `sendDurationMs`／`actualRate`。
+- `npm run test:core`：406 項全過；`npm run lint` 通過。
+
+---
+
 ## 2026.12.11 子程序日誌分類與 Socket 傳送統計
 
 **類型**: 改善 · **檔案**: `Server.js`、`ScriptLib/logs/child-output.cjs`、`ScriptLib/logs/classify.cjs`、`ScriptLib/socket/transport.mjs`、`ScriptLib/socket/endpoint.mjs`、`ScriptLib/socket/hub.mjs`、`TikTok.js`、`Test/log_store.test.cjs`、`Test/socket_transport.test.mjs`、`Test/socket_hub.test.mjs`、`Docs/LOGS.md`、`Docs/RUNTIME.md`、`.env.example`、`Docs/envExample`

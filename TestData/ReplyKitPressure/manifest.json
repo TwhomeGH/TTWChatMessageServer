@@ -1,0 +1,103 @@
+{
+  "version": 1,
+  "generatedAt": "2026-12-11T00:00:00Z",
+  "note": "mediaBaseUrl 由 runner 以 MEDIA_BASE_URL 解析；sourceUrl 指向本 repo 的公開 CDN，TTW MediaCache 會下載並改寫成 mediaUrl。",
+  "mediaBaseUrl": "${MEDIA_BASE_URL}",
+  "assets": [
+    {
+      "name": "avatar-neuro2",
+      "path": "Emoji/Neuro2.png",
+      "sourceUrl": "https://cdn.jsdelivr.net/gh/TwhomeGH/TTWChatMessageServer@main/Emoji/Neuro2.png",
+      "mediaUrl": "${MEDIA_BASE_URL}/media/9d9d8d594d22b23a1a107925844105de117f0438f2809d95215452c766c0b547.png",
+      "mediaUrlNoExt": "${MEDIA_BASE_URL}/media/9d9d8d594d22b23a1a107925844105de117f0438f2809d95215452c766c0b547",
+      "bytes": 755813,
+      "type": "image/png"
+    },
+    {
+      "name": "avatar-cafe",
+      "path": "Emoji/Cafe.png",
+      "sourceUrl": "https://cdn.jsdelivr.net/gh/TwhomeGH/TTWChatMessageServer@main/Emoji/Cafe.png",
+      "mediaUrl": "${MEDIA_BASE_URL}/media/e2181892723776796428be70707c4c346fd262f04d9bf396c6b13022923b720e.png",
+      "mediaUrlNoExt": "${MEDIA_BASE_URL}/media/e2181892723776796428be70707c4c346fd262f04d9bf396c6b13022923b720e",
+      "bytes": 610716,
+      "type": "image/png"
+    },
+    {
+      "name": "avatar-elaina",
+      "path": "Emoji/elaina.png",
+      "sourceUrl": "https://cdn.jsdelivr.net/gh/TwhomeGH/TTWChatMessageServer@main/Emoji/elaina.png",
+      "mediaUrl": "${MEDIA_BASE_URL}/media/09aeadd935f7ddc8ab8c2f5aaec2097562ddc732a55215a09605b84f057f7555.png",
+      "mediaUrlNoExt": "${MEDIA_BASE_URL}/media/09aeadd935f7ddc8ab8c2f5aaec2097562ddc732a55215a09605b84f057f7555",
+      "bytes": 638090,
+      "type": "image/png"
+    },
+    {
+      "name": "avatar-tired",
+      "path": "Emoji/IMSoTired.png",
+      "sourceUrl": "https://cdn.jsdelivr.net/gh/TwhomeGH/TTWChatMessageServer@main/Emoji/IMSoTired.png",
+      "mediaUrl": "${MEDIA_BASE_URL}/media/bacdee43994d757bce8c88473fc2917c4c0014436e5287ba285dca14835bd30b.png",
+      "mediaUrlNoExt": "${MEDIA_BASE_URL}/media/bacdee43994d757bce8c88473fc2917c4c0014436e5287ba285dca14835bd30b",
+      "bytes": 377471,
+      "type": "image/png"
+    },
+    {
+      "name": "avatar-image4443",
+      "path": "Emoji/image4443.png",
+      "sourceUrl": "https://cdn.jsdelivr.net/gh/TwhomeGH/TTWChatMessageServer@main/Emoji/image4443.png",
+      "mediaUrl": "${MEDIA_BASE_URL}/media/22bbebfee477e0ec662ac7604be4b16f2ce1728c95fc3ea022c7108dca1b5c0b.png",
+      "mediaUrlNoExt": "${MEDIA_BASE_URL}/media/22bbebfee477e0ec662ac7604be4b16f2ce1728c95fc3ea022c7108dca1b5c0b",
+      "bytes": 348903,
+      "type": "image/png"
+    },
+    {
+      "name": "avatar-haa",
+      "path": "Emoji/HAA.jpg",
+      "sourceUrl": "https://cdn.jsdelivr.net/gh/TwhomeGH/TTWChatMessageServer@main/Emoji/HAA.jpg",
+      "mediaUrl": "${MEDIA_BASE_URL}/media/dbbd77b61aa16024b43f0471c906cfdae4f6ee8f215630f45e49f2326773ac49.jpg",
+      "mediaUrlNoExt": "${MEDIA_BASE_URL}/media/dbbd77b61aa16024b43f0471c906cfdae4f6ee8f215630f45e49f2326773ac49",
+      "bytes": 1252819,
+      "type": "image/jpeg"
+    },
+    {
+      "name": "avatar-tea",
+      "path": "Emoji/Tea.webp",
+      "sourceUrl": "https://cdn.jsdelivr.net/gh/TwhomeGH/TTWChatMessageServer@main/Emoji/Tea.webp",
+      "mediaUrl": "${MEDIA_BASE_URL}/media/d3a7d0c89a03e3a9ec71d833aa96ffb72293369a87771a703c3a482075425926.webp",
+      "mediaUrlNoExt": "${MEDIA_BASE_URL}/media/d3a7d0c89a03e3a9ec71d833aa96ffb72293369a87771a703c3a482075425926",
+      "bytes": 14362,
+      "type": "image/webp"
+    },
+    {
+      "name": "avatar-token",
+      "path": "Emoji/TokenCome2.png",
+      "sourceUrl": "https://cdn.jsdelivr.net/gh/TwhomeGH/TTWChatMessageServer@main/Emoji/TokenCome2.png",
+      "mediaUrl": "${MEDIA_BASE_URL}/media/6946b8c18148493eaed5c24b193c0227dcf871623055757c92a3be8d26c92d9c.png",
+      "mediaUrlNoExt": "${MEDIA_BASE_URL}/media/6946b8c18148493eaed5c24b193c0227dcf871623055757c92a3be8d26c92d9c",
+      "bytes": 1041545,
+      "type": "image/png"
+    },
+    {
+      "name": "gift-rose",
+      "path": "OtherTool/Gift.webp",
+      "sourceUrl": "https://cdn.jsdelivr.net/gh/TwhomeGH/TTWChatMessageServer@main/OtherTool/Gift.webp",
+      "mediaUrl": "${MEDIA_BASE_URL}/media/f825123d8d5178ee5968e3e021b18cfcea799c1751a91e04db30d2906e9ea7d5.webp",
+      "mediaUrlNoExt": "${MEDIA_BASE_URL}/media/f825123d8d5178ee5968e3e021b18cfcea799c1751a91e04db30d2906e9ea7d5",
+      "bytes": 44276,
+      "type": "image/webp"
+    },
+    {
+      "name": "gift-100",
+      "path": "OtherTool/Gift100.jpeg",
+      "sourceUrl": "https://cdn.jsdelivr.net/gh/TwhomeGH/TTWChatMessageServer@main/OtherTool/Gift100.jpeg",
+      "mediaUrl": "${MEDIA_BASE_URL}/media/89ecc9abc4245a52789858bb98e22205bf95337d0b21d22479fcd627dc07e578.jpg",
+      "mediaUrlNoExt": "${MEDIA_BASE_URL}/media/89ecc9abc4245a52789858bb98e22205bf95337d0b21d22479fcd627dc07e578",
+      "bytes": 114828,
+      "type": "image/jpeg"
+    }
+  ],
+  "specialCases": {
+    "invalidUrl": "https://example.invalid/replykit-missing.png",
+    "nonImageUrl": "https://example.com/",
+    "dataUriPng": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/p9sAAAAASUVORK5CYII="
+  }
+}

@@ -1,0 +1,20 @@
+{"kind":"chat","user":"壓力測試 0001","message":"一般中文訊息 0001","platform":"Unknown"}
+{"kind":"chat","user":"Pressure Tester 0002","message":"English message 0002","platform":"Unknown"}
+{"kind":"chat","user":"壓力測試 0003","message":"混合 emoji 🙂🎉 訊息 0003","platform":"Unknown"}
+{"kind":"chat","user":"壓力測試 0004","message":"重複相同文字","platform":"Unknown"}
+{"kind":"chat","user":"壓力測試 0005","message":"重複相同文字","platform":"Unknown"}
+{"kind":"chat","user":"壓力測試 0006","message":"不同使用者、相同文字","platform":"Unknown"}
+{"kind":"chat","user":"壓力測試 0006","message":"不同使用者、相同文字","platform":"Unknown"}
+{"kind":"chat","user":"壓力測試 0007","message":"只有文字沒有圖片 0007","platform":"Unknown"}
+{"kind":"join","user":"壓力測試加入 0008","message":"來了","platform":"Unknown","entrySource":"replykit-pressure"}
+{"kind":"chat","user":"壓力測試 0009","message":"長度一般但含標點，測試過濾與翻譯不會卡住。","platform":"Unknown"}
+{"kind":"chat","user":"壓力測試 0010","message":"第二条中文消息，用于重复资料集。","platform":"Unknown"}
+{"kind":"chat","user":"壓力測試 0011","message":"Third message with numbers 1234567890.","platform":"Unknown"}
+{"kind":"chat","user":"壓力測試 0012","message":"表情 🙂🙂🙂🙂🙂 連續出現","platform":"Unknown"}
+{"kind":"chat","user":"壓力測試 0013","message":"測試網址文字 https://example.com/not-an-image","platform":"Unknown"}
+{"kind":"chat","user":"壓力測試 0014","message":"大小寫 MiXeD CaSe MESSAGE 0014","platform":"Unknown"}
+{"kind":"chat","user":"壓力測試 0015","message":"换行測試第一行\\n第二行","platform":"Unknown"}
+{"kind":"join","user":"壓力測試加入 0016","message":"來了","platform":"Unknown","entrySource":"replykit-pressure"}
+{"kind":"chat","user":"壓力測試 0017","message":"極短","platform":"Unknown"}
+{"kind":"chat","user":"壓力測試 0018","message":"空白前後  測試  0018","platform":"Unknown"}
+{"kind":"chat","user":"壓力測試 0019","message":"最後一筆一般訊息 0019","platform":"Unknown"}

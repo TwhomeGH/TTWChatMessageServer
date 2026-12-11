@@ -1,0 +1,10 @@
+{"kind":"chat","user":"爆量測試 0001","message":"爆量訊息 0001","platform":"Unknown"}
+{"kind":"chat","user":"爆量測試 0002","message":"爆量訊息 0002","platform":"Unknown"}
+{"kind":"chat","user":"爆量測試 0003","message":"爆量訊息 0003","platform":"Unknown"}
+{"kind":"chat","user":"爆量測試 0004","message":"爆量訊息 0004","platform":"Unknown"}
+{"kind":"chat","user":"爆量測試 0005","message":"爆量訊息 0005","platform":"Unknown"}
+{"kind":"chat","user":"爆量測試 0006","message":"爆量訊息 0006","platform":"Unknown"}
+{"kind":"chat","user":"爆量測試 0007","message":"爆量訊息 0007","platform":"Unknown"}
+{"kind":"chat","user":"爆量測試 0008","message":"爆量訊息 0008","platform":"Unknown"}
+{"kind":"join","user":"爆量加入 0009","message":"來了","entrySource":"replykit-pressure","platform":"Unknown"}
+{"kind":"ad","user":"爆量廣告 0010","text":"爆量廣告訊息","platform":"Unknown"}

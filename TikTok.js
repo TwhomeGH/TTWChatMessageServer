@@ -723,7 +723,7 @@ process.stdin.on('data', async (chunk) => {
                         notifyResult = summarizeNotify(results);
                     }
                     reportTestResult(json.testId, socketStatus, remainingMs, notifyResult);
-                    console.log('📥 收到 JSON 訊息:', json);
+                    console.log(`[Chat] 測試訊息 testId=${json.testId || '-'} status=${socketStatus} user=${json.user || '-'}`);
                     return;
                 }
 

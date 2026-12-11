@@ -1,0 +1,20 @@
+{"kind":"chat","user":"媒體測試 0001","message":"頭像 Neuro2","asset":"avatar-neuro2","platform":"Unknown"}
+{"kind":"chat","user":"媒體測試 0002","message":"頭像 Cafe","asset":"avatar-cafe","platform":"Unknown"}
+{"kind":"chat","user":"媒體測試 0003","message":"頭像 elaina","asset":"avatar-elaina","platform":"Unknown"}
+{"kind":"chat","user":"媒體測試 0004","message":"大圖 HAA","asset":"avatar-haa","platform":"Unknown"}
+{"kind":"chat","user":"媒體測試 0005","message":"大圖 TokenCome2","asset":"avatar-token","platform":"Unknown"}
+{"kind":"chat","user":"媒體測試 0006","message":"小圖 Tea","asset":"avatar-tea","platform":"Unknown"}
+{"kind":"chat","user":"媒體測試 0007","message":"小圖 IMSoTired","asset":"avatar-tired","platform":"Unknown"}
+{"kind":"chat","user":"媒體測試 0008","message":"頭像 image4443","asset":"avatar-image4443","platform":"Unknown"}
+{"kind":"chat","user":"媒體測試 0009","message":"禮物圖 Gift","giftAsset":"gift-rose","platform":"Unknown"}
+{"kind":"chat","user":"媒體測試 0010","message":"禮物圖 Gift100","giftAsset":"gift-100","platform":"Unknown"}
+{"kind":"chat","user":"媒體測試 0011","message":"文字內嵌圖片 {{media:avatar-cafe}}","inlineAsset":"avatar-cafe","platform":"Unknown"}
+{"kind":"chat","user":"媒體測試 0012","message":"文字內嵌舊式無副檔名 {{mediaNoExt:avatar-tea}}","inlineNoExt":"avatar-tea","platform":"Unknown"}
+{"kind":"chat","user":"媒體測試 0013","message":"舊式無副檔名 media URL","assetNoExt":"avatar-tired","platform":"Unknown"}
+{"kind":"chat","user":"媒體測試 0014","message":"失效圖片不應卡住","invalidAsset":true,"platform":"Unknown"}
+{"kind":"chat","user":"媒體測試 0015","message":"非圖片 URL 不應卡住","nonImageAsset":true,"platform":"Unknown"}
+{"kind":"chat","user":"媒體測試 0016","message":"data URI 小圖","dataUri":true,"platform":"Unknown"}
+{"kind":"chat","user":"媒體測試 0017","message":"第二個 data URI","dataUri":true,"platform":"Unknown"}
+{"kind":"chat","user":"媒體測試 0018","message":"無頭像","noAvatar":true,"platform":"Unknown"}
+{"kind":"join","user":"媒體測試加入 0019","message":"來了","asset":"avatar-neuro2","entrySource":"replykit-pressure","platform":"Unknown"}
+{"kind":"ad","user":"壓力測試廣告 0020","text":"贊助訊息 {{media:avatar-cafe}}","iconAsset":"avatar-cafe","platform":"Unknown"}

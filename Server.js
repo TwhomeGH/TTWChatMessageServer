@@ -917,7 +917,12 @@ const server = http.createServer((req, res) => {
                     res.end('OK');
                     return;
                 }
-                pushLog('Chat入口📩 收到訊息:', body);
+                // 壓力測試會連續送大量 JSON；測試訊息不把完整 body 寫進日誌。
+                if (data.isTest === true) {
+                    pushLog(`[Chat] 測試訊息 testId=${testId || '-'} bytes=${Buffer.byteLength(body)} type=${data.type || 'StreamMessage'}`);
+                } else {
+                    pushLog('Chat入口📩 收到訊息:', body);
+                }
                 const { user, message } = data;
 
                 if (data.type === 'audience') {

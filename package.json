@@ -25,6 +25,7 @@
     "build:css": "node scripts/css-build.cjs",
     "check:css": "node scripts/css-build.cjs --check",
     "watch:css": "node scripts/css-build.cjs --watch",
+    "pressure": "node scripts/replykit-pressure.mjs",
     "docs:api": "typedoc --options typedoc.json",
     "test:startup": "node --test Test/startup/start.test.cjs Test/startup/css_build.test.cjs",
     "test:core": "node --test --test-concurrency=1 \"Test/*.test.cjs\" \"Test/*.test.mjs\"",
