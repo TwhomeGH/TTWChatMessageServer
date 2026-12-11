@@ -47,12 +47,13 @@ test('SocketTestRoutes 將 raw payload 交給子程序', async () => {
         hasChild: () => true
     });
     const response = await call(route, {
-        body: JSON.stringify({ testId: 'raw-1', normalize: false, payload })
+        body: JSON.stringify({ testId: 'raw-1', normalize: false, pressure: true, payload })
     });
     assert.equal(response.status, 202);
     assert.equal(sent.length, 1);
     assert.equal(sent[0].type, 'RAW_SOCKET_TEST');
     assert.equal(sent[0].normalize, false);
+    assert.equal(sent[0].pressure, true);
     assert.equal(sent[0].payload.message, 'hello');
 });
 

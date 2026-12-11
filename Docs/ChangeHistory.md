@@ -1,5 +1,30 @@
 # ChangeHistory
 
+## 2026.12.11 壓力測試改為專用 Socket 隔離
+
+**類型**: 重構 · **檔案**: `ScriptLib/pressure/profiles.cjs`、`scripts/replykit-pressure.mjs`、`SocketTestRoutes.cjs`、`TikTok.js`、`PressureRoutes.cjs`、`Server.js`、`assets/pressure.js`、`pressure.html`、`.env.example`、`Test/pressure_routes.test.cjs`、`Test/pressure_ui.cjs`、`Test/socket_test_routes.test.cjs`、`Test/replykit_pressure.test.mjs`、`Docs/REPLYKIT_PRESSURE_TEST.md`、`Docs/WEB_UI.md`、`Docs/TEST_FILES_REFERENCE.md`、`TestData/ReplyKitPressure/README.md`
+
+### 原因
+
+壓力測試原本可走 `/chat`，會經過 filter、dedup 與正式 Socket；即使 raw，也直接使用 `SOCKET_API`。這讓「壓力測試」和「正式 overlay」沒有隔離，測試訊息可能出現在正式端點。
+
+### 修改
+
+- 所有壓力 profile 與 CLI 固定 `raw`，移除壓力測試的 `/chat` 模式。
+- Runner 一律 `POST /api/socket/test`，帶 `pressure: true`；不再送 `/chat`。
+- 新增 `PRESSURE_SOCKET_API`：子程序建立獨立 `pressureHub`，只送這個端點。
+- `PRESSURE_SOCKET_API` 未設定，或正規化後與 `SOCKET_API`／`SOCKET_APIS` 相同，`/pressure` 拒絕啟動。
+- 壓力 raw 測試若沒有 `pressureHub`，回報 `unconfigured`，不會 fallback 到正式 Socket。
+- 暖機也改走 `/api/socket/test`，不再經 `/chat`；MediaCache 仍由 `cachedMediaUrl` 觸發。
+- `/pressure` 前置條件改顯示「測試 Socket：host:port」，缺少時停用開始。
+
+### 驗證
+
+- `Test/pressure_routes.test.cjs` 7 項、`Test/socket_test_routes.test.cjs` 3 項、`Test/replykit_pressure.test.mjs` 6 項、`Test/pressure_ui.cjs` 全過。
+- `npm run test:core`：417 項全過；`npm run lint`、`npm run check:css` 通過。
+
+---
+
 ## 2026.12.11 測試訊息通知安全與傳送修正
 
 **類型**: 修正 · **檔案**: `TikTok.js`、`ScriptLib/tiktok/testDispatch.mjs`、`Server.js`、`UserScript/TestCenter.user.js`、`Test/tiktok_test_dispatch.test.mjs`、`Test/userscript_source.test.mjs`、`Docs/CHAT_API.md`、`Docs/USERSCRIPT_SOURCES.md`

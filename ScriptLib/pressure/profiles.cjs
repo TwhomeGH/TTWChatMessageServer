@@ -5,16 +5,16 @@
 const PROFILES = {
     baseline: {
         label: '一般基線',
-        description: '0.1 msg/s（6 則/分）× 120 秒，接近實測安靜時段。',
-        mode: 'chat',
+        description: '0.1 msg/s（6 則/分）× 120 秒，直接走測試 Socket。',
+        mode: 'raw',
         dataset: 'messages-normal.jsonl',
         rate: 0.1,
         duration: 120
     },
     sustained: {
         label: '持續聊天',
-        description: '0.25 msg/s（15 則/分）× 240 秒，接近實測 60 秒峰值 14。',
-        mode: 'chat',
+        description: '0.25 msg/s（15 則/分）× 240 秒，直接走測試 Socket。',
+        mode: 'raw',
         dataset: 'messages-media.jsonl',
         rate: 0.25,
         duration: 240
@@ -62,8 +62,8 @@ const PROFILES = {
 };
 
 const DATASETS = [
-    { id: 'messages-normal.jsonl', label: '一般聊天', mode: 'chat' },
-    { id: 'messages-media.jsonl', label: '媒體／圖片／data URI', mode: 'chat' },
+    { id: 'messages-normal.jsonl', label: '一般聊天', mode: 'raw' },
+    { id: 'messages-media.jsonl', label: '媒體／圖片／data URI', mode: 'raw' },
     { id: 'messages-ad.jsonl', label: 'AdOverlay 單獨', mode: 'raw' },
     { id: 'messages-burst.jsonl', label: '爆量聊天', mode: 'raw' },
     { id: 'messages-boundary.jsonl', label: '大小邊界', mode: 'raw' }

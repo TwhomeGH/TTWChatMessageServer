@@ -44,6 +44,7 @@ function routes() {
     const pressure = createPressureRoutes({
         hasChild: () => true,
         socketConfigured: () => true,
+        pressureSocket: () => ({ configured: true, target: '192.168.0.159:9323', reason: '' }),
         mediaBaseUrl: () => 'http://192.168.0.102:3332',
         spawnProcess: (command, args, options) => {
             const child = fakeChild();
@@ -73,8 +74,24 @@ test('options 回傳 profiles、資料集、上限與前置條件', async () => 
     assert.ok(data.profiles.some(profile => profile.id === 'baseline'));
     assert.equal(data.prerequisites.tiktok, true);
     assert.equal(data.prerequisites.socketConfigured, true);
+    assert.equal(data.prerequisites.pressureSocket.configured, true);
     assert.equal(data.prerequisites.mediaBaseUrl, 'http://192.168.0.102:3332');
     assert.equal(data.limits.maxRate > 0, true);
+});
+
+test('沒有獨立 PRESSURE_SOCKET_API 時拒絕啟動', async () => {
+    const pressure = createPressureRoutes({
+        hasChild: () => true,
+        pressureSocket: () => ({ configured: false, target: '', reason: 'missing' })
+    });
+    const response = await request(pressure.serve, {
+        url: '/api/pressure/start', method: 'POST',
+        headers: { origin: 'http://localhost', host: 'localhost' },
+        body: { profile: 'baseline' }
+    });
+    assert.equal(response.status, 409);
+    const data = JSON.parse(response.body);
+    assert.equal(data.code, 'PRESSURE_SOCKET_REQUIRED');
 });
 
 test('preview 顯示固定素材與訊息樣本，不是隨機挑選', async () => {

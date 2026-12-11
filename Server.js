@@ -447,9 +447,40 @@ const serveSocketTest = require('./SocketTestRoutes.cjs').createSocketTestRoutes
     hasChild: () => Boolean(tiktokProcess && !tiktokProcess.killed)
 });
 
+function socketKey(value) {
+    return String(value || '').trim().replace(/^[a-z]+:\/\//i, '').split(/[/?#]/, 1)[0].toLowerCase();
+}
+
+function splitSocketSpecs(value) {
+    return String(value || '').split(/[\n;]+/).flatMap(part => {
+        const text = part.trim();
+        if (!text) return [];
+        return text.includes('?') ? [text] : text.split(',').map(item => item.trim()).filter(Boolean);
+    });
+}
+
+/**
+ * 壓力測試只允許專用 Socket，且不可與正式端點相同。
+ * 回傳頁面顯示用的 host:port，不暴露 query／憑證。
+ */
+function pressureSocketInfo() {
+    const target = String(process.env.PRESSURE_SOCKET_API || '').trim();
+    if (!target) return { configured: false, target: '', reason: 'missing' };
+    const production = new Set([
+        process.env.SOCKET_API || 'tcp://localhost:9322',
+        ...splitSocketSpecs(process.env.SOCKET_APIS)
+    ].map(socketKey).filter(Boolean));
+    const display = target.replace(/^[a-z]+:\/\//i, '').split(/[/?#]/, 1)[0];
+    if (production.has(socketKey(target))) {
+        return { configured: false, target: display, reason: 'same-as-production' };
+    }
+    return { configured: true, target: display, reason: '' };
+}
+
 const pressureRoutes = require('./PressureRoutes.cjs').createPressureRoutes({
     hasChild: () => Boolean(tiktokProcess && !tiktokProcess.killed),
     socketConfigured: () => Boolean(process.env.SOCKET_API || process.env.SOCKET_APIS),
+    pressureSocket: pressureSocketInfo,
     // 使用 MediaCache 實際解析出的 LAN URL，避免未設定環境變數時頁面誤顯示 X。
     mediaBaseUrl: () => defaultMediaCache.baseUrl
 });

@@ -59,6 +59,7 @@ function createSocketTestRoutes({ sendToTikTok, pushTestResult, hasChild }) {
                     type: 'RAW_SOCKET_TEST',
                     testId,
                     normalize: data.normalize !== false,
+                    pressure: data.pressure === true,
                     payload: data.payload
                 });
                 send(202, { ok: true });

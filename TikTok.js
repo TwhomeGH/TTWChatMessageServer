@@ -283,6 +283,37 @@ const socketHub = createHub({
     }
 });
 
+// 壓力測試專用 Socket：只接受明確的 PRESSURE_SOCKET_API，
+// 且不得與正式 Socket 相同，避免測試訊息灌進正式 overlay。
+function socketKey(value) {
+    const text = String(value || '').trim().replace(/^[a-z]+:\/\//i, '').split(/[/?#]/, 1)[0];
+    return text.toLowerCase();
+}
+function splitSocketSpecs(value) {
+    return String(value || '').split(/[\n;]+/).flatMap(part => {
+        const text = part.trim();
+        if (!text) return [];
+        return text.includes('?') ? [text] : text.split(',').map(item => item.trim()).filter(Boolean);
+    });
+}
+const pressureSocketApi = String(process.env.PRESSURE_SOCKET_API || '').trim();
+const productionSocketKeys = new Set([
+    process.env.SOCKET_API || 'tcp://localhost:9322',
+    ...splitSocketSpecs(process.env.SOCKET_APIS)
+].map(socketKey).filter(Boolean));
+const pressureSocketIsolated = Boolean(pressureSocketApi) && !productionSocketKeys.has(socketKey(pressureSocketApi));
+if (pressureSocketApi && !pressureSocketIsolated) {
+    console.warn('[Pressure] PRESSURE_SOCKET_API 與正式 Socket 相同，已停用，避免測試污染正式端點');
+}
+const pressureHub = pressureSocketIsolated ? createHub({
+    socketApi: pressureSocketApi,
+    enabled: true,
+    replaceEmojis,
+    dedup: new MessageDedup(),
+    mediaCache: mediaCacheModule.defaultMediaCache
+}) : null;
+if (pressureHub) pressureHub.connect();
+
 // Socket 傳送回報：預設每 30 秒摘要一次，避免逐筆洗版；可開啟逐筆 debug。
 const socketLogSends = /^(1|true|yes|on)$/i.test(process.env.SOCKET_LOG_SENDS || '');
 const socketSendLogMs = Math.max(1000, Number(process.env.SOCKET_SEND_LOG_MS) || 30000);
@@ -510,6 +541,9 @@ async function handleExit() {
         console.log("⏹️ Socket 已關閉");
     } catch (err) {
         console.error("⏹️ Socket 關閉失敗（仍繼續退出）:", err?.message || err);
+    }
+    if (pressureHub) {
+        try { await pressureHub.close(); } catch (err) { console.error("⏹️ 壓力測試 Socket 關閉失敗:", err?.message || err); }
     }
 
     adScheduler.clearAll();
@@ -1113,6 +1147,12 @@ function sendGuardStatus(status) {
 /** Raw Socket 測試：可選擇套用正式 MediaCache／emoji 轉換，直接送 socketHub。 */
 function handleRawSocketTest(message) {
     try {
+        const testHub = message.pressure === true ? pressureHub : socketHub;
+        if (!testHub) {
+            reportTestResult(message.testId, 'unconfigured', 0, { status: 'skipped', channels: [] },
+                { mode: 'raw', pressure: message.pressure === true, endpoints: 0 });
+            return;
+        }
         const payload = { ...(message.payload || {}) };
         if (message.normalize !== false) {
             if (payload.type === 'StreamMessage') {
@@ -1127,13 +1167,14 @@ function handleRawSocketTest(message) {
             }
         }
         payload.isTest = true;
-        const endpoints = socketHub.endpoints.filter(endpoint => endpoint.enabled).length;
-        socketHub.send(payload);
+        const endpoints = testHub.endpoints.filter(endpoint => endpoint.enabled).length;
+        testHub.send(payload);
         reportTestResult(message.testId, endpoints > 0 ? 'sent' : 'noendpoints', 0,
-            { status: 'skipped', channels: [] }, { mode: 'raw', endpoints });
+            { status: 'skipped', channels: [] },
+            { mode: 'raw', pressure: message.pressure === true, endpoints });
     } catch (error) {
         reportTestResult(message.testId, 'error', 0, { status: 'skipped', channels: [] },
-            { mode: 'raw', endpoints: 0, error: error.message });
+            { mode: 'raw', pressure: message.pressure === true, endpoints: 0, error: error.message });
     }
 }
 

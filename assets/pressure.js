@@ -48,9 +48,15 @@
 
     function renderPrerequisites() {
         const prereq = state.options?.prerequisites || {};
+        const pressureSocket = prereq.pressureSocket || {};
+        const socketLabel = pressureSocket.configured
+            ? `測試 Socket：${pressureSocket.target || '已設定'}`
+            : (pressureSocket.reason === 'same-as-production'
+                ? '測試 Socket 與正式相同'
+                : '未設定 PRESSURE_SOCKET_API');
         const items = [
             ['TikTok 子程序', prereq.tiktok === true],
-            ['Socket 已設定', prereq.socketConfigured === true],
+            [socketLabel, pressureSocket.configured === true],
             ['MediaCache', Boolean(prereq.mediaBaseUrl)]
         ];
         el('prereq').replaceChildren(...items.map(([label, ok]) => {
@@ -216,7 +222,8 @@
         renderState();
         renderResult();
         const running = state.job?.status === 'running';
-        const ready = state.options?.prerequisites?.tiktok === true;
+        const prereq = state.options?.prerequisites || {};
+        const ready = prereq.tiktok === true && prereq.pressureSocket?.configured === true;
         el('start').disabled = state.busy || running || !ready;
         el('stop').disabled = state.busy || !running;
     }

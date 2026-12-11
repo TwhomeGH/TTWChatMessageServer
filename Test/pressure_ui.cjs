@@ -34,7 +34,11 @@ async function main() {
             res.writeHead(200, { 'Content-Type': 'application/json' });
             res.end(JSON.stringify({
                 ok: true, profiles: PROFILES, datasets: [], limits: { maxRate: 200 },
-                prerequisites: { tiktok: true, socketConfigured: true, mediaBaseUrl: 'http://192.168.0.102:3332' },
+                prerequisites: {
+                    tiktok: true, socketConfigured: true,
+                    pressureSocket: { configured: true, target: '192.168.0.159:9323', reason: '' },
+                    mediaBaseUrl: 'http://192.168.0.102:3332'
+                },
                 job
             }));
             return;

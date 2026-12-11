@@ -9,34 +9,35 @@ ReplyKit 目前缺少可重複的 Socket 高壓力實機測試。既有聊天訊
 - TTW 端的 200 筆／1 MiB 待送佇列與 ReplyKit 端的接收、送佇列是否互相造成背壓。
 - 連線中斷後，TTW 重連與 ReplyKit listener／handshake 是否能恢復。
 
-這份文件是交給 `TTWChatMessageServer` 的需求說明。請 TTW 產生一組可重複執行的壓力測試資料與發送器，透過正常 `/chat` 與 raw socket 兩條路徑送到 ReplyKit；不需要修改 ReplyKit 的協議。
+這份文件是交給 `TTWChatMessageServer` 的需求說明。壓力測試**只測 Socket 本身**，固定走 raw `/api/socket/test`，不經 `/chat`；流程測試仍由 `/monitor` 的測試訊息負責，兩者不要混用。
 
 ## 被測鏈路
 
 ```text
 壓力測試發送器
-  → POST /chat（端到端，含 filter／dedup／TTS／PiP）
-  → Server.js → TikTok.js → SocketHub
-  → TCP 127.0.0.1:9322 或實機 LAN IP:9322
+  → POST /api/socket/test
+  → Server.js → TikTok.js handleRawSocketTest()
+  → 專用 PRESSURE_SOCKET_API
   → ReplyKit SocketServer
 ```
 
-另有一條 raw 路徑：
+這條路徑不經 filter／dedup／traffic／AutoClip／TTS，也不會呼叫任何平台留言 API。`StreamMessage` 與 `AdOverlay` 都可送。
+
+## 明確隔離
+
+壓力測試不得使用正式 `SOCKET_API`／`SOCKET_APIS`。必須另外設定：
 
 ```text
-POST /api/socket/test 或直接 SocketHub
-  → ReplyKit SocketServer
-  → 不經 filter／dedup／traffic／AutoClip
+PRESSURE_SOCKET_API=tcp://192.168.0.159:9323
 ```
 
-兩條路徑都要有，因為它們回答不同問題：
+規則：
 
-| 路徑 | 用途 |
-| --- | --- |
-| `/chat` | 驗證使用者真正會走的管線，包含過濾、去重、TTS、PiP、MediaCache；只保證 `StreamMessage`／`audience` |
-| `/api/socket/test`／raw | 隔離 Socket 本身，測最大接收量與背壓；`StreamMessage` 與 `AdOverlay` 都可送 |
-
-`AdOverlay` 不要走 `/chat`：現行 `/chat` 會把非 `audience` 的資料包成 `StreamMessage`，不是廣告路徑。廣告壓力測試請用 raw 入口或既有贊助廣告發送路徑。
+- `PRESSURE_SOCKET_API` 未設定 → `/pressure` 拒絕啟動。
+- 與 `SOCKET_API`／`SOCKET_APIS` 正規化後相同 → 拒絕啟動。
+- 子程序建立獨立的 `pressureHub`，只連這個端點。
+- `isTest:true` 仍保留，但隔離不依賴接收端自行過濾。
+- 正式 Socket 不會收到壓力測試訊息，也不會出現在正式 monitor 即時列表。
 
 ## 需要 TTW 提供的壓力測試組
 
@@ -137,21 +138,19 @@ OtherTool/Gift100.jpeg
 ```bash
 node scripts/replykit-pressure.mjs \
   --profile sustained \
-  --mode chat \
-  --rate 20 \
-  --duration 300 \
+  --mode raw \
   --target http://127.0.0.1:3332 \
-  --dataset TestData/ReplyKitPressure/messages-normal.jsonl
+  --token "<authToken>"
 ```
 
-`--target` 是 TTW 主服務，不是 ReplyKit；ReplyKit 目標仍由 `SOCKET_API` 決定。`raw` 模式需要 `--token` 或 `TTW_AUTH_TOKEN`（主服務登入 cookie）；`/chat` 不需要。
+`--target` 是 TTW 主服務，不是 ReplyKit；ReplyKit 目標由 `PRESSURE_SOCKET_API` 決定。壓力測試需要 `--token` 或 `TTW_AUTH_TOKEN`（主服務登入 cookie）。
 
 建議參數：
 
 | 參數 | 說明 |
 | --- | --- |
 | `--profile` | `baseline`／`sustained`／`high`／`ad`／`burst`／`boundary`／`reconnect` |
-| `--mode` | `chat`（走 `/chat`，僅 `StreamMessage`／`audience`）或 `raw`（走 `/api/socket/test`，可送 `AdOverlay`） |
+| `--mode` | 只接受 `raw`；壓力測試固定走 `/api/socket/test`，可送 `StreamMessage` 與 `AdOverlay` |
 | `--rate` | 每秒訊息數；0 表示不限速 |
 | `--duration` | 秒數；與 `--messages` 擇一 |
 | `--messages` | 固定訊息數 |
@@ -174,12 +173,12 @@ node scripts/replykit-pressure.mjs \
 
 | Profile | 模式 | 速率／總量 | 目的 |
 | --- | --- | ---: | --- |
-| `baseline` | `/chat` | 0.1 msg/s（6 則/分）× 120s | 接近實測安靜時段 |
-| `sustained` | `/chat` | 0.25 msg/s（15 則/分）× 240s | 接近實測 60 秒峰值 14 |
+| `baseline` | raw | 0.1 msg/s（6 則/分）× 120s | 接近實測安靜時段 |
+| `sustained` | raw | 0.25 msg/s（15 則/分）× 240s | 接近實測 60 秒峰值 14 |
 | `high` | raw | 1 msg/s（60 則/分）× 120s | 高於常態但仍可觀測 |
 | `ad` | raw | 4 筆 × 1 msg/s | AdOverlay 單獨驗證；廣告不是爆量聊天 |
 | `burst` | raw | 20 筆 × 4 msg/s（約 5 秒） | 短暫突發，不是一次 500 筆 |
-| `boundary` | raw／`/chat` | 接近 256 KiB／1 MiB 邊界 | 大訊息、圖片、長文字 |
+| `boundary` | raw | 接近 256 KiB／1 MiB 邊界 | 大訊息、圖片、長文字 |
 | `reconnect` | raw | 送 30 秒後中斷連線／重啟 | 重連與 listener 恢復 |
 
 注意：TTW 本身有待送佇列：
@@ -208,7 +207,7 @@ Test/replykit_pressure.test.mjs
 # 一般聊天基線（不需要登入 token）
 node scripts/replykit-pressure.mjs --profile baseline --messages 3 --rate 1
 
-# raw Socket；需要主服務登入 cookie
+# 測試 Socket；需要主服務登入 cookie 與 PRESSURE_SOCKET_API
 node scripts/replykit-pressure.mjs --profile high --mode raw --token "<authToken>"
 
 # 邊界／爆量
@@ -233,11 +232,11 @@ POST /api/pressure/stop
 
 - 沒有額外的「啟用壓力測試」開關；登入後只有「開始壓力測試」與「停止壓力測試」。
 - 同時只允許一個 job；`high`／`burst`／`boundary` 啟動前會再確認一次。
-- 頁面顯示前置條件（TikTok 子程序、Socket 設定、MediaCache）、目前 profile、進度、TTW Socket sent／queued／dropped／reconnects 與最近日誌。MediaCache 位址由實際 `MediaCache.baseUrl` 解析，不因未設定 `MEDIA_BASE_URL` 誤顯示 X。
+- 頁面顯示前置條件（TikTok 子程序、專用 `PRESSURE_SOCKET_API`、MediaCache）、目前 profile、進度、TTW Socket sent／queued／dropped／reconnects 與最近日誌。測試 Socket 未設定或與正式相同時停用開始；MediaCache 位址由實際 `MediaCache.baseUrl` 解析，不因未設定 `MEDIA_BASE_URL` 誤顯示 X。
 - 「本次測試內容」會列出該 profile 固定使用的素材檔名、預期 `/media/<hash>.<ext>`、筆數與全部訊息樣本（最多 200 筆，可捲動）。runner 依 JSONL 順序循環，不是從 MediaCache 隨機抽圖；暖機結果會回報每張圖片成功或失敗的名稱。
 - 停止會先送 CLI `stop`，讓既有請求收尾；Windows 不依賴 SIGINT。
 - 不提供匿名或本機免登入入口。壓力測試會產生實際負載，登入是必要邊界。
-- `isTest: true` 訊息不會寫入 keyword 統計、audience 常客、traffic 場次、AutoClip 熱度或 monitor 歷史；只會出現在即時 monitor、Socket 輸出與壓力測試頁。MediaCache 仍可能快取測試圖片，之後由 LRU 清理。
+- `isTest: true` 壓力訊息不會寫入 keyword 統計、audience 常客、traffic 場次、AutoClip 熱度或 monitor 歷史；只會送到專用壓力測試 Socket，不會出現在正式 Socket 或正式 monitor 即時列表。MediaCache 仍可能快取測試圖片，之後由 LRU 清理。
 
 ## Payload 契約
 
@@ -262,7 +261,7 @@ POST /api/pressure/stop
 }
 ```
 
-`testDispatch` 只在 `isTest: true` 時由 `/chat` 讀取；`notify` 預設關閉，避免壓力測試同時打 Bark／ntfy。
+壓力測試走 raw，不使用 `testDispatch`；`handleRawSocketTest` 一律不發 Bark／ntfy。`testDispatch` 只屬於 `/monitor` 的 `/chat` 流程測試。
 
 ### AdOverlay
 

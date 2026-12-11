@@ -219,7 +219,7 @@ export function parseArgs(argv) {
     if (argv.includes('--warmup')) options.warmup = true;
     if (argv.includes('--no-warmup')) options.warmup = false;
 
-    if (!['chat', 'raw'].includes(options.mode)) throw new Error('--mode 必須是 chat 或 raw');
+    if (options.mode !== 'raw') throw new Error('壓力測試只支援 raw；流程測試請用 /monitor');
     if (!Number.isFinite(options.rate) || options.rate < 0) throw new Error('--rate 必須是 >= 0');
     if (options.duration !== null && (!Number.isFinite(options.duration) || options.duration <= 0)) {
         throw new Error('--duration 必須 > 0');
@@ -286,12 +286,15 @@ async function warmupAssets({ target, token, assets, usedNames, signal, log }) {
     const items = [];
     for (const [index, asset] of selected.entries()) {
         const testId = `warmup-${Date.now().toString(36)}-${index}`;
-        await postJson(`${target}/chat`, {
-            type: 'StreamMessage', platform: 'Unknown', transport: 'userscript',
-            isTest: true, testId, msgId: testId, user: '壓力測試暖機',
-            message: `暖機 ${asset.name}`, img: asset.sourceUrl,
-            isMain: false, useTTS: false,
-            testDispatch: { socket: true, notify: false }
+        // 暖機也走測試 Socket，不經 /chat；payload 經 cachedMediaUrl 觸發 MediaCache。
+        await postJson(`${target}/api/socket/test`, {
+            testId, normalize: true, pressure: true,
+            payload: {
+                type: 'StreamMessage', platform: 'Unknown', transport: 'userscript',
+                isTest: true, testId, msgId: testId, user: '壓力測試暖機',
+                message: `暖機 ${asset.name}`, img: asset.sourceUrl,
+                isMain: false, useTTS: false
+            }
         }, { token }).catch(() => null);
     }
     const deadline = Date.now() + 20000;
@@ -328,12 +331,12 @@ function printHelp() {
     console.log(`用法：node scripts/replykit-pressure.mjs [選項]
 
   --profile baseline|sustained|high|ad|burst|boundary|reconnect
-  --mode chat|raw
+  --mode raw                 壓力測試固定走 /api/socket/test
   --dataset <file.jsonl>
   --rate <每秒訊息數；0=不限速>
   --duration <秒> | --messages <筆數>
   --target <TTW 位址>        預設 ${DEFAULT_TARGET}
-  --token <登入 cookie>      raw 模式需要
+  --token <登入 cookie>      壓力測試需要
   --concurrency <並行數>      預設 16
   --settle-ms <毫秒>          結束後等待 test-results
   --warmup / --no-warmup
@@ -409,21 +412,13 @@ export async function runPressureTest(options) {
         const record = dataset[recordIndex % dataset.length];
         const payload = buildPayload(record, recordIndex, { assets: resolved.assets, special: resolved.special, runId });
         const testId = payload.testId;
-        if (options.mode === 'chat' && payload.type !== 'StreamMessage') {
-            stats.skipped++;
-            return;
-        }
         pending.add(testId);
         stats.attempted++;
         sidecar?.write({ at: Date.now(), testId, mode: options.mode, profile: options.profile, recordIndex });
         try {
-            const url = options.mode === 'chat'
-                ? `${options.target}/chat`
-                : `${options.target}/api/socket/test`;
-            const body = options.mode === 'chat'
-                ? payload
-                : { testId, normalize: true, payload };
-            const response = await postJson(url, body, { token: options.token, timeoutMs: 20000 });
+            const response = await postJson(`${options.target}/api/socket/test`, {
+                testId, normalize: true, pressure: true, payload
+            }, { token: options.token, timeoutMs: 20000 });
             if (response.ok) stats.httpOk++;
             else stats.httpErrors++;
         } catch {

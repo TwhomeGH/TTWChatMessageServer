@@ -82,12 +82,14 @@ function loadPreview(profileName, mediaBaseUrl) {
  * 只有登入者可啟動；同時只允許一個 job，關閉頁面不會停止 job。
  * @param {Object} deps
  * @param {() => boolean} deps.hasChild TikTok 子程序是否在執行。
- * @param {() => boolean} deps.socketConfigured 是否設定 Socket 端點。
+ * @param {() => boolean} deps.socketConfigured 是否設定正式 Socket 端點。
+ * @param {() => {configured: boolean, target: string, reason: string}} deps.pressureSocket 專用測試 Socket 狀態。
  * @returns {{serve: Function, dispose: () => void}}
  */
 function createPressureRoutes({
     hasChild = () => false,
     socketConfigured = () => false,
+    pressureSocket = () => ({ configured: false, target: '', reason: 'missing' }),
     mediaBaseUrl = () => process.env.MEDIA_BASE_URL || '',
     spawnProcess = spawn
 } = {}) {
@@ -245,8 +247,7 @@ function createPressureRoutes({
         const profileName = String(body.profile || 'baseline');
         const profile = PROFILES[profileName];
         if (!profile) throw Object.assign(new Error('未知的壓力測試 profile'), { status: 400 });
-        const mode = String(body.mode || profile.mode);
-        if (!['chat', 'raw'].includes(mode)) throw Object.assign(new Error('mode 必須是 chat 或 raw'), { status: 400 });
+        const mode = 'raw';
         const dataset = String(body.dataset || profile.dataset);
         if (!DATASETS.some(item => item.id === dataset) || dataset.includes('/') || dataset.includes('\\')) {
             throw Object.assign(new Error('不支援的資料集'), { status: 400 });
@@ -307,6 +308,7 @@ function createPressureRoutes({
                 prerequisites: {
                     tiktok: Boolean(hasChild()),
                     socketConfigured: Boolean(socketConfigured()),
+                    pressureSocket: pressureSocket(),
                     mediaBaseUrl: trimBase(mediaBaseUrl())
                 },
                 job: publicJob()
@@ -367,6 +369,16 @@ function createPressureRoutes({
             }
             if (!hasChild()) {
                 json(res, 409, { ok: false, code: 'RUNTIME_STOPPED', error: 'TikTok 子程序未運行，無法壓力測試' });
+                return true;
+            }
+            const isolated = pressureSocket();
+            if (!isolated.configured) {
+                json(res, 409, {
+                    ok: false, code: 'PRESSURE_SOCKET_REQUIRED',
+                    error: isolated.reason === 'same-as-production'
+                        ? 'PRESSURE_SOCKET_API 與正式 Socket 相同，請改用獨立測試端點'
+                        : '未設定獨立的 PRESSURE_SOCKET_API，壓力測試已拒絕啟動'
+                });
                 return true;
             }
             void readJson(req).then(body => {
