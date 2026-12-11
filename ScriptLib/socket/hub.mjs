@@ -29,6 +29,14 @@ export class SocketHub {
     get primary() { return this.endpoints.find(endpoint => endpoint.enabled) || this.endpoints[0] || null; }
     get enabled() { return this.endpoints.some(endpoint => endpoint.enabled); }
 
+    /** 所有端點的連線與傳送統計；不含訊息內容。 */
+    snapshot() {
+        return {
+            enabled: this.enabled,
+            endpoints: this.endpoints.map((endpoint, index) => ({ index, ...endpoint.snapshot() }))
+        };
+    }
+
     /**
      * 執行中開關所有 socket 端點。
      * @param {boolean} enabled
@@ -58,10 +66,12 @@ export class SocketHub {
      * @param {Object} payload
      */
     send(payload) {
+        let delivered = 0;
         for (const endpoint of this.endpoints) {
-            if (endpoint.enabled && endpoint.accepts(payload.category)) endpoint.send(payload);
+            if (!endpoint.enabled || !endpoint.accepts(payload.category)) continue;
+            if (endpoint.send(payload)) delivered++;
         }
-        this.onSend?.(payload);
+        this.onSend?.(payload, { endpoints: delivered });
     }
 
     /**

@@ -1,5 +1,34 @@
 # ChangeHistory
 
+## 2026.12.11 子程序日誌分類與 Socket 傳送統計
+
+**類型**: 改善 · **檔案**: `Server.js`、`ScriptLib/logs/child-output.cjs`、`ScriptLib/logs/classify.cjs`、`ScriptLib/socket/transport.mjs`、`ScriptLib/socket/endpoint.mjs`、`ScriptLib/socket/hub.mjs`、`TikTok.js`、`Test/log_store.test.cjs`、`Test/socket_transport.test.mjs`、`Test/socket_hub.test.mjs`、`Docs/LOGS.md`、`Docs/RUNTIME.md`、`.env.example`、`Docs/envExample`
+
+### 原因
+
+- 子程序用 `JSON.stringify(obj, null, 2)` 輸出 payload 時，Server 逐行寫入，`useTTS`、`userNum`、`}` 等欄位各自變成 `[OUT]`，既沒有主題也讓 `/logs` 難以閱讀。
+- `CacheUserNum`、`Viewer Count`、程式收尾、`send_messages`、送禮、點讚等常見訊息沒有對應分類，全部落在 `out`。
+- Socket 只有連線／錯誤日誌，沒有實際送出筆數、bytes、最後送出時間與各端點狀態，無法判斷訊息是否真的送出。
+
+### 修改
+
+- 新增 `ScriptLib/logs/child-output.cjs`，把同一個根層多行 JSON 收成一筆；巢狀 `  }` 不會提前結束，過長或子程序結束時會 flush。
+- `Server.js` 的子程序 stdout 改用此合併器；多行 payload 以第一行或 `StreamMessage`／`AdOverlay` 分類。
+- `classify.cjs` 新增 `viewers`、`like`、`keyword` 分類，並補上 `gift`、`member`、`runtime`、`monitor`、`tiktok`、`transport`、`chat` 的實際訊息樣式。
+- `SocketTransport` 新增 `snapshot()` 與 `sent`／`bytesSent`／`lastSentAt`／`byType`；`SocketEndpoint`／`SocketHub` 提供對應快照。
+- `SocketHub.send()` 回報實際接受 payload 的端點數。
+- `TikTok.js` 在第一次送出與之後每 `SOCKET_SEND_LOG_MS`（預設 30000）記錄一則 `[Socket] sent=… bytes=… window=… queued=… dropped=… reconnects=… categories=…`；`SOCKET_LOG_SENDS=1` 可逐筆記錄。
+- IPC `socket` 診斷新增 sent／bytesSent／dropped／lastSentAt／byType 與每個端點快照。
+
+### 驗證
+
+- `node --test Test/log_store.test.cjs`：7 項全過，含多行 JSON 合併與常見訊息分類。
+- `node --test Test/socket_transport.test.mjs Test/socket_hub.test.mjs`：24 項全過，含 sent／bytes／byType 統計與 onSend 端點數。
+- `npm run test:core`：400 項全過；`npm run lint` 通過。
+- 以現有 288 筆 `category=out` 樣本重跑分類：166 筆可歸到既有主題（viewers 64、gift 26、runtime 20、transport 15、chat 15、sponsor 12、tiktok 9、member 7、like 7 等）；剩餘 105 筆是舊的多行 JSON 片段，新日誌已由合併器處理，舊資料不回溯。
+
+---
+
 ## 2026.12.11 高頻點讚／送禮去重與監控歷史載入優化
 
 **類型**: 修正 · **檔案**: `ScriptLib/tiktok/events.mjs`、`ScriptLib/monitor/store.cjs`、`assets/monitor.js`、`Test/tiktok_events.test.mjs`、`Test/monitor_audience_ui.cjs`、`lang/zh-TW.json`、`lang/en.json`、`.env.example`、`Docs/envExample`

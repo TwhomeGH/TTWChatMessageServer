@@ -151,6 +151,7 @@ function runRuntimeDiagnostic(command) {
 let logs = [];
 const MAX_LOG_LINES = 200; // 記憶體即時 console；歷史請查 /logs
 const { LogStore } = require('./ScriptLib/logs/store.cjs');
+const { createChildOutputAccumulator } = require('./ScriptLib/logs/child-output.cjs');
 try {
     logStore = new LogStore({
         file: path.join(__dirname, 'data', 'logs.sqlite'),
@@ -302,6 +303,7 @@ try {
     console.warn('AutoClip 歷史初始化失敗:', error.message);
 }
 var stdoutBuffer = ''
+let childOutput = createChildOutputAccumulator();
 
 function recordMessageStat(message, metadata = {}) {
     if (!message) return;
@@ -657,6 +659,7 @@ function startRuntime(url) {
         launchedProcess.stdin.on('error', error => pushLog('[SYSTEM] 程序輸入錯誤:', error.code || 'STDIN_ERROR'));
 
         stdoutBuffer = ''; // 新進程開始，重置緩衝
+        childOutput = createChildOutputAccumulator();
 
         tiktokProcess.stdout.on('data', (data) => {
             stdoutBuffer += data.toString();
@@ -665,8 +668,16 @@ function startRuntime(url) {
             stdoutBuffer = lines.pop(); // 留下未完成的半行
 
             for (const raw of lines) {
-                const line = raw.trim();
+                const output = childOutput.push(raw);
+                if (!output) continue;
+                const line = output.text.trim();
                 if (!line) continue;
+
+                // 多行 JSON 已合併成一筆；分類由第一行（例如「收到 JSON 訊息」）決定。
+                if (output.multiline) {
+                    pushLog(line.startsWith('[RAW]') ? line : `[OUT] ${line}`);
+                    continue;
+                }
 
                 // 非 JSON 行：直接顯示；RAW 已有自己的標記，不再包一層 [OUT]。
                 if (!line.startsWith('{') || !line.endsWith('}')) {
@@ -732,6 +743,10 @@ function startRuntime(url) {
         });
 
         tiktokProcess.on('exit', (code, signal) => {
+            // 子程序若在 JSON 區塊中途結束，把已收到的內容留成一筆，不丟棄。
+            const pendingOutput = childOutput.flush();
+            if (pendingOutput?.text?.trim()) pushLog(`[OUT] ${pendingOutput.text.trim()}`);
+            childOutput = createChildOutputAccumulator();
             pushLog(`[SYSTEM] Exit code=${code} signal=${signal}`);
             for (const [requestId, pending] of pendingDiagnostics) {
                 clearTimeout(pending.timer);

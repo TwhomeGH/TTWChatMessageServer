@@ -71,6 +71,18 @@ test('SocketHub 依 category 扇出到接受該類別的端點', () => {
     assert.equal(chatOnly.sent[0].message, 'hi');
 });
 
+test('SocketHub onSend 回報實際接受 payload 的端點數', () => {
+    const calls = [];
+    const all = fakeEndpoint('all');
+    const chatOnly = fakeEndpoint('chat', category => category === 'chat');
+    const hub = new SocketHub({ endpoints: [all, chatOnly], onSend: (payload, info) => calls.push(info) });
+
+    hub.send({ type: 'StreamMessage', category: 'chat' });
+    hub.send({ type: 'StreamMessage', category: 'system' });
+    assert.equal(calls[0].endpoints, 2);
+    assert.equal(calls[1].endpoints, 1);
+});
+
 test('SocketHub.sendMessage 去重、套用 replaceEmojis 並帶上 category', () => {
     const endpoint = fakeEndpoint('all');
     const dedup = new MessageDedup();

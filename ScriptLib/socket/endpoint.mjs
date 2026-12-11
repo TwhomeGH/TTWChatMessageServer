@@ -56,6 +56,14 @@ export class SocketEndpoint {
     /** 建立連線。 */
     connect() { this.transport.connect(); }
 
+    /** 回傳此端點的連線與傳送統計。 */
+    snapshot() {
+        return {
+            filter: this.filter ? [...this.filter] : null,
+            ...this.transport.snapshot()
+        };
+    }
+
     /**
      * 執行中開關此端點。
      * @param {boolean} enabled

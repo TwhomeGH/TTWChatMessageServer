@@ -74,6 +74,20 @@ test('queue bounds, latest audience state, expiration, disabled transport', t =>
     assert.equal(disabled.send({ n: 1 }), false);
     assert.equal(disabled.queue.length, 0);
 });
+test('snapshot 統計實際寫出筆數、bytes 與類型', t => {
+    const { transport, socket } = setup(t);
+    socket.emit('connect');
+    transport.send({ type: 'StreamMessage', category: 'chat', message: 'hi' });
+    transport.send({ type: 'audience', userNum: 3 });
+    const snapshot = transport.snapshot();
+    assert.equal(snapshot.sent, 2);
+    assert.ok(snapshot.bytesSent > 0);
+    assert.equal(snapshot.byType.StreamMessage, 1);
+    assert.equal(snapshot.byType.audience, 1);
+    assert.ok(snapshot.lastSentAt > 0);
+    assert.equal(snapshot.queued, 0);
+});
+
 test('setEnabled 可執行中關閉並清空佇列，再開啟時重新連線', t => {
     const { transport, sockets, socket } = setup(t, { retryMs: 5 });
     socket.emit('connect');

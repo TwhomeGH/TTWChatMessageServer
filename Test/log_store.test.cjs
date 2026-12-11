@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { LogStore } = require('../ScriptLib/logs/store.cjs');
 const { classifyCategory, classifyLevel, classifySource } = require('../ScriptLib/logs/classify.cjs');
+const { createChildOutputAccumulator } = require('../ScriptLib/logs/child-output.cjs');
 
 test('日誌分類：主題與等級分開，[OUT] 內含 AutoClip 仍歸 AutoClip', () => {
     assert.equal(classifyCategory('[OUT] [AutoClip] 剪輯建立成功'), 'autoclip');
@@ -10,6 +11,41 @@ test('日誌分類：主題與等級分開，[OUT] 內含 AutoClip 仍歸 AutoCl
     assert.equal(classifyLevel('⚠️ TikTok 尚未確認'), 'warn');
     assert.equal(classifySource('[OUT] [AutoClip] 剪輯建立成功'), 'child');
     assert.equal(classifySource('[SYSTEM] Starting TikTok.js'), 'main');
+});
+
+test('子程序多行 JSON 合併成一筆，不把每個欄位拆成 out', () => {
+    const accumulator = createChildOutputAccumulator();
+    assert.equal(accumulator.push('📥 收到 JSON 訊息: {'), null);
+    assert.equal(accumulator.push('  "type": "StreamMessage",'), null);
+    assert.equal(accumulator.push('  "nested": {'), null);
+    assert.equal(accumulator.push('    "userNum": 12'), null);
+    assert.equal(accumulator.push('  }'), null);
+    const result = accumulator.push('}');
+    assert.ok(result);
+    assert.equal(result.multiline, true);
+    assert.match(result.text, /"type": "StreamMessage"/);
+    assert.equal(classifyCategory(`[OUT] ${result.text}`), 'chat');
+    assert.equal(accumulator.flush(), null);
+});
+
+test('子程序單行輸出維持原樣，不會被 JSON 合併器吃掉', () => {
+    const accumulator = createChildOutputAccumulator();
+    const result = accumulator.push('[OUT] ✅ 載入 3 筆歷史訊息');
+    assert.equal(result.multiline, false);
+    assert.equal(result.text, '[OUT] ✅ 載入 3 筆歷史訊息');
+});
+
+test('常見子程序訊息有主題分類，不再全部落在 out', () => {
+    assert.equal(classifyCategory('[OUT] 📊 CacheUserNum: 2'), 'viewers');
+    assert.equal(classifyCategory('[OUT] Viewer Count: 1'), 'viewers');
+    assert.equal(classifyCategory('[OUT] ⏹️ 程式結束，開始收尾...'), 'runtime');
+    assert.equal(classifyCategory('[OUT] ✅ 已儲存 5 筆 send_messages'), 'runtime');
+    assert.equal(classifyCategory('[OUT] 送出了 LD : 玫瑰 5 個'), 'gift');
+    assert.equal(classifyCategory('[OUT] LD 喜歡你 5 次'), 'like');
+    assert.equal(classifyCategory('[OUT] ✅ 載入 3 筆歷史訊息'), 'monitor');
+    assert.equal(classifyCategory('[OUT] Connected to roomId 123'), 'tiktok');
+    assert.equal(classifyCategory('[OUT] nuo_bai_ 加入了'), 'member');
+    assert.equal(classifyCategory('[OUT] 關鍵字統計已同步 (完整快照，3 種留言)'), 'keyword');
 });
 
 test('RAW 與 MEMBER socket payload 各自分類，不再混進 [OUT]', () => {

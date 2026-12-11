@@ -48,6 +48,10 @@ TIKTOK_INITIAL_TOLERANCE_MS=5000
 TIKTOK_LIKE_FLUSH_MS=3000
 # 送禮連擊進度延後（毫秒）；短連擊只留最終結果
 TIKTOK_GIFT_PROGRESS_DELAY_MS=1200
+# Socket 傳送摘要間隔（毫秒）；第一次送出會立即記錄
+SOCKET_SEND_LOG_MS=30000
+# 1 = 額外逐筆記錄 socket send
+SOCKET_LOG_SENDS=0
 
 # [方法A] TikTok Cookie 完整字串（建議）
 # 從瀏覽器 DevTools → Application → Cookies → tiktok.com

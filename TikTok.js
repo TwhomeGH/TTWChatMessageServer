@@ -263,13 +263,14 @@ const socketHub = createHub({
     replaceEmojis,
     dedup,
     mediaCache: mediaCacheModule.defaultMediaCache,
-    onSend: (payload) => {
+    onSend: (payload, info = {}) => {
         monitorRelay.forward(payload);
+        const endpoints = Number(info.endpoints) || 0;
         // 加入事件的實際 socket payload 單獨留一筆，方便核對 isMain／useTTS／entrySource。
         if (payload?.category === 'member') {
-            const endpoints = socketHub.endpoints.filter(endpoint => endpoint.enabled && endpoint.accepts(payload.category)).length;
             console.log(`[MEMBER] socket payload endpoints=${endpoints} ${JSON.stringify(payload)}`);
         }
+        logSocketSend(payload, endpoints);
     },
     onTransportFailure: (info) => socketAlerts?.failure(info),
     onTransportRecover: (info) => socketAlerts?.recovery(info),
@@ -280,6 +281,37 @@ const socketHub = createHub({
         }
     }
 });
+
+// Socket 傳送回報：預設每 30 秒摘要一次，避免逐筆洗版；可開啟逐筆 debug。
+const socketLogSends = /^(1|true|yes|on)$/i.test(process.env.SOCKET_LOG_SENDS || '');
+const socketSendLogMs = Math.max(1000, Number(process.env.SOCKET_SEND_LOG_MS) || 30000);
+const socketSendWindow = { startedAt: 0, count: 0, byCategory: new Map(), lastLogAt: 0 };
+
+/** 記錄 socket 實際交付量；只有至少一個端點接受時才算送達。 */
+function logSocketSend(payload, endpoints) {
+    if (!endpoints) return;
+    const now = Date.now();
+    if (!socketSendWindow.startedAt) socketSendWindow.startedAt = now;
+    socketSendWindow.count += 1;
+    const category = payload?.category || 'unknown';
+    socketSendWindow.byCategory.set(category, (socketSendWindow.byCategory.get(category) || 0) + 1);
+
+    if (socketLogSends) {
+        console.log(`[Socket] send category=${category} platform=${payload?.platform || '—'} endpoints=${endpoints} type=${payload?.type || '—'}`);
+    }
+    if (socketSendWindow.lastLogAt && now - socketSendWindow.lastLogAt < socketSendLogMs) return;
+
+    const targets = socketHub.snapshot().endpoints.filter(endpoint => endpoint.enabled);
+    const total = key => targets.reduce((sum, endpoint) => sum + (Number(endpoint[key]) || 0), 0);
+    const categories = [...socketSendWindow.byCategory.entries()]
+        .map(([name, count]) => `${name}:${count}`).join(',');
+    const seconds = Math.max(1, Math.round((now - socketSendWindow.startedAt) / 1000));
+    console.log(`[Socket] sent=${total('sent')} bytes=${total('bytesSent')} window=${socketSendWindow.count} (${seconds}s) targets=${targets.length} queued=${total('queued')} dropped=${total('dropped')} reconnects=${total('reconnects')} categories=${categories}`);
+    socketSendWindow.startedAt = now;
+    socketSendWindow.count = 0;
+    socketSendWindow.byCategory.clear();
+    socketSendWindow.lastLogAt = now;
+}
 
 const Bark = process.env.BARK_API;
 const Ntfy = process.env.NTFY_API;
@@ -1511,7 +1543,13 @@ function diagnosticState() {
             endpoints: socketHub.endpoints.filter(endpoint => endpoint.enabled).length,
             connected: Boolean(primary?.connected),
             queued: primary?.transport?.queue?.length || 0,
-            reconnects: primary?.transport?.stats?.reconnects || 0
+            reconnects: primary?.transport?.stats?.reconnects || 0,
+            sent: primary?.transport?.stats?.sent || 0,
+            bytesSent: primary?.transport?.stats?.bytesSent || 0,
+            dropped: primary?.transport?.stats?.dropped || 0,
+            lastSentAt: primary?.transport?.stats?.lastSentAt || 0,
+            byType: primary?.transport?.stats?.byType || {},
+            targets: socketHub.snapshot().endpoints
         },
         autoClip: autoClip ? {
             config: autoClip.getConfig(),

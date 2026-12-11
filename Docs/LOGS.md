@@ -41,7 +41,9 @@ category=autoclip
 source=child
 ```
 
-分類與等級由 `ScriptLib/logs/classify.cjs` 依 tag／文字推斷，無法判斷時為 `other`。
+分類與等級由 `ScriptLib/logs/classify.cjs` 依 tag／文字推斷，無法判斷時為 `other`。常見的主題包含 `viewers`（CacheUserNum／Viewer Count）、`runtime`（程式收尾／send_messages）、`gift`、`like`、`keyword`、`member`、`monitor` 與 `tiktok`。
+
+子程序若用 `JSON.stringify(obj, null, 2)` 印出多行物件，Server 會先把同一個根層 JSON 收成一筆再寫入日誌；不會再把 `useTTS`、`userNum`、`}` 等欄位拆成獨立 `[OUT]`。分類以第一行（例如 `📥 收到 JSON 訊息`）或內容中的 `StreamMessage`／`AdOverlay` 判斷。
 
 TikTok 原始事件日誌使用獨立 `[RAW]` 標記，不再被包成 `[OUT] [RAW]`：
 

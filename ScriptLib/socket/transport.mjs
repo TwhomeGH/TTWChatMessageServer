@@ -74,9 +74,32 @@ export class SocketTransport {
         this.blocked = false;
         this.stopped = false;
         this.retries = 0;
-        this.stats = { dropped: 0, reconnects: 0 };
+        this.stats = {
+            dropped: 0, reconnects: 0, sent: 0, bytesSent: 0, lastSentAt: 0,
+            byType: Object.create(null)
+        };
         this.lastError = null;
         this.lastLog = 0;
+    }
+
+    /** 回傳可序列化的連線與傳送統計，供診斷與定期摘要使用。 */
+    snapshot() {
+        return {
+            host: this.host,
+            port: this.port,
+            enabled: this.enabled,
+            connected: this.connected,
+            blocked: this.blocked,
+            queued: this.queue.length,
+            bytes: this.bytes,
+            sent: this.stats.sent,
+            bytesSent: this.stats.bytesSent,
+            dropped: this.stats.dropped,
+            reconnects: this.stats.reconnects,
+            lastSentAt: this.stats.lastSentAt,
+            byType: { ...this.stats.byType },
+            lastError: this.lastError?.message || ''
+        };
     }
     drop(index = 0) {
         const [item] = this.queue.splice(index, 1);
@@ -127,6 +150,11 @@ export class SocketTransport {
             // write(false) already accepted this frame. Never enqueue it again.
             this.queue.shift();
             this.bytes -= item.bytes;
+            this.stats.sent += 1;
+            this.stats.bytesSent += item.bytes;
+            this.stats.lastSentAt = Date.now();
+            const type = item.type || 'unknown';
+            this.stats.byType[type] = (this.stats.byType[type] || 0) + 1;
             if (!writable) {
                 this.blocked = true;
                 this.stallTimer = setTimeout(() => socket.destroy(), this.stallMs);

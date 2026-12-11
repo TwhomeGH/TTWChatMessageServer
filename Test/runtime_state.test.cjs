@@ -235,7 +235,8 @@ test('子程序統計以摘要記錄，完整快照仍更新快取且分段輸�
     const logs = [], merged = [];
     const stdout = new EventEmitter();
     const context = {tiktokProcess:{stdout},stdoutBuffer:'',cacheKeywordDataTop:[],cacheKeywordDataAll:[],
-        cacheAutoClipStats:{}, messageFilter:{mergeStats:data=>merged.push(data)}, pushLog:(...args)=>logs.push(args.join(' '))};
+        cacheAutoClipStats:{}, messageFilter:{mergeStats:data=>merged.push(data)}, pushLog:(...args)=>logs.push(args.join(' ')),
+        childOutput: require('../ScriptLib/logs/child-output.cjs').createChildOutputAccumulator()};
     vm.runInNewContext(source.slice(start,end),context);
     const rows = Array.from({length:1000},(_,i)=>({message:'PRIVATE_MESSAGE_'+i,count:20,recent:[{user:'PRIVATE_USER'}]}));
     const payload = JSON.stringify({type:'all',data:rows})+'\n';

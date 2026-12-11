@@ -58,7 +58,7 @@ Runtime 頁的「IPC 診斷」卡片可對目前執行中的子程序送出唯�
 | `transports` | Socket／Bark／ntfy 狀態 |
 | `viewers` | 各平台觀眾數與合併值 |
 | `session` | 本場加入／點讚／聊天／關注／訂閱／送禮／峰值 |
-| `socket` | 端點數、連線、佇列與重連次數 |
+| `socket` | 端點數、連線、佇列、重連次數、實際寫出筆數／bytes、最後送出時間、各 type 計數與每個端點快照 |
 | `autoclip` | 設定、樣本數與最近 3 次觸發摘要 |
 | `twitch` | UserID、API client 是否就緒 |
 | `chat` | 各平台聊天 `received`／`sent`／`dropped`、丟棄原因、最後收到／送出時間與最近 12 筆事件 |
@@ -77,7 +77,7 @@ Runtime 頁的「IPC 診斷」卡片可對目前執行中的子程序送出唯�
 
 自動捲動以使用者意圖區分：圖片載入或列高變化會持續貼底，只有在 wheel／touch／拖曳／鍵盤主動往上時才暫停；離開底部後累計新訊息並顯示右下角「N 則新訊息 ↓」，點擊即回到最新。
 
-工具列會顯示子程序維護的本場加入／點讚／聊天累計。數字隨 socket payload 的 `session` metadata 更新；點讚以原始 `data.count` 累加，因此與每位使用者的 60 秒顯示計數不同。點讚的 Bark／ntfy 通知會像加入事件一樣合併 3 秒，monitor 仍保留逐筆點讚列。
+工具列會顯示子程序維護的本場加入／點讚／聊天累計。數字隨 socket payload 的 `session` metadata 更新；點讚以原始 `data.count` 累加，因此與每位使用者的 60 秒顯示計數不同。點讚的 socket／monitor 與 Bark／ntfy 都會合併（預設 3 秒），同一使用者在視窗內只產生一則累計 like，不再逐筆灌進歷史。
 
 應用診斷（ReplyKit／外部 HTTP log bridge 與帶外 logio）顯示在 `/diagnostics`；可另外訂閱 ReplyKit SocketServer 的 external logs（沿用 `SOCKET_API` 目標），只存在記憶體，不寫 log／SQLite／聊天歷史。詳見 `Docs/DIAGNOSTICS.md`。
 
@@ -92,6 +92,8 @@ monitor 工具列的「即時／歷史」切換會在歷史模式列出最近場
 即時加入列若帶有 `entrySource`，會在「加入」分類旁顯示來源 badge；目前只把已知的 `homepage_hot-live_cell` 顯示為「首頁熱門直播」，未知值顯示原始字串，滑鼠移上去可看原始值。這是 Phase 1 的觀測，尚未寫入監控歷史，也不作為自動接續播放的判定。
 
 加入事件的實際 socket payload 會以 `[MEMBER] socket payload endpoints=… {...}` 記錄到系統日誌，可用 `/logs` 的 `member` 分類核對 `isMain`、`useTTS` 與 `entrySource`；`[RAW]` 事件則使用獨立的 `raw` 分類。
+
+Socket 實際送出量會以 `[Socket] sent=… bytes=… window=… queued=… dropped=… reconnects=… categories=…` 摘要記錄（第一次送出立即記一次，之後預設每 30 秒一次），因此不必再從連線與錯誤訊息猜有沒有送出。要逐筆記錄可設 `SOCKET_LOG_SENDS=1`，會額外印出 `[Socket] send category=… platform=… endpoints=… type=…`；`SOCKET_SEND_LOG_MS` 可調整摘要間隔（預設 30000）。
 
 「測試訊息（本機預覽）」可輸入使用者、頭貼 URL、平台、分類與訊息；只加入目前頁面，不會送到 `/chat`、平台、filter、AutoClip 或統計。emoji 代碼由公開唯讀的 `/api/emoji/preview` 取得目前映射後在瀏覽器解析，停用或不存在的代碼保留原文。測試列有「測試」badge，重新整理或清除畫面即消失。
 
