@@ -36,7 +36,8 @@ async function main() {
                 ok: true, profiles: PROFILES, datasets: [], limits: { maxRate: 200 },
                 prerequisites: {
                     tiktok: true,
-                    pressureSocket: { configured: true, target: '192.168.0.159:9323', reason: '' }
+                    pressureSocket: { configured: true, target: '192.168.0.159:9323', reason: '' },
+                    productionSocket: { enabled: true, configured: true, targets: ['192.168.0.159:9322'] }
                 },
                 job
             }));
@@ -103,7 +104,7 @@ async function main() {
         await page.goto(`http://127.0.0.1:${server.address().port}/pressure`, { waitUntil: 'domcontentloaded' });
         await page.waitForFunction(() => document.querySelectorAll('.pressure-profile').length === 2);
 
-        assert.equal(await page.$eval('#start', node => node.disabled), false);
+        assert.equal(await page.$eval('#start', node => node.disabled), true);
         assert.equal(await page.$eval('#stop', node => node.disabled), true);
         assert.match(await page.$eval('#prereq', node => node.textContent), /TikTok 子程序/);
         assert.match(await page.$eval('#previewSummary', node => node.textContent), /依序循環/);
@@ -114,12 +115,17 @@ async function main() {
         assert.equal(await page.$eval('#previewSamples .pressure-sample', node => node.dataset.probe), '1');
         assert.equal(await page.$eval('#prereq .pressure-prereq-item', node => node.dataset.probe), '1');
 
+        await page.click('.pressure-target input[type="checkbox"]');
+        assert.equal(await page.$eval('#start', node => node.disabled), false);
         await page.click('.pressure-profile[data-profile="high"]');
         await page.waitForFunction(() => document.querySelector('#previewSummary').textContent.includes('raw'));
         await page.click('#start');
         await page.waitForFunction(() => document.querySelector('#stateTitle').textContent.includes('執行中'));
         assert.equal(requests.length, 1);
-        assert.deepEqual(requests[0].body, { profile: 'high' });
+        assert.deepEqual(requests[0].body, {
+            profile: 'high', targetMode: 'capacity',
+            endpoint: '192.168.0.159:9322', capacityConfirmed: true
+        });
         assert.equal(dialogs.length, 1, 'high profile 應跳確認');
         assert.equal(await page.$eval('#start', node => node.disabled), true);
         assert.equal(await page.$eval('#stop', node => node.disabled), false);

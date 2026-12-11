@@ -459,6 +459,15 @@ function splitSocketSpecs(value) {
     });
 }
 
+/** 正式 Socket 端點清單；只回傳 host:port，供容量測試選擇。 */
+function productionSocketInfo() {
+    const targets = [...new Set([
+        process.env.SOCKET_API || 'tcp://localhost:9322',
+        ...splitSocketSpecs(process.env.SOCKET_APIS)
+    ].map(socketKey).filter(Boolean))].sort();
+    return { enabled: Boolean(isSocket), configured: targets.length > 0, targets };
+}
+
 /**
  * 壓力測試只允許專用 Socket，且不可與正式端點相同。
  * 回傳頁面顯示用的 host:port，不暴露 query／憑證。
@@ -466,10 +475,7 @@ function splitSocketSpecs(value) {
 function pressureSocketInfo() {
     const target = String(process.env.PRESSURE_SOCKET_API || '').trim();
     if (!target) return { configured: false, target: '', reason: 'missing' };
-    const production = new Set([
-        process.env.SOCKET_API || 'tcp://localhost:9322',
-        ...splitSocketSpecs(process.env.SOCKET_APIS)
-    ].map(socketKey).filter(Boolean));
+    const production = new Set(productionSocketInfo().targets);
     const display = target.replace(/^[a-z]+:\/\//i, '').split(/[/?#]/, 1)[0];
     if (production.has(socketKey(target))) {
         return { configured: false, target: display, reason: 'same-as-production' };
@@ -480,6 +486,7 @@ function pressureSocketInfo() {
 const pressureRoutes = require('./PressureRoutes.cjs').createPressureRoutes({
     hasChild: () => Boolean(tiktokProcess && !tiktokProcess.killed),
     pressureSocket: pressureSocketInfo,
+    productionSocket: productionSocketInfo,
     // 使用 MediaCache 實際解析出的 LAN URL，避免未設定環境變數時頁面誤顯示 X。
     mediaBaseUrl: () => defaultMediaCache.baseUrl,
     log: (line) => pushLog(line)

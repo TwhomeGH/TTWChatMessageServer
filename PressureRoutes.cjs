@@ -14,6 +14,10 @@ function trimBase(value) {
     return String(value || '').replace(/\/+$/, '');
 }
 
+function targetKey(value) {
+    return String(value || '').trim().replace(/^[a-z]+:\/\//i, '').split(/[/?#]/, 1)[0].toLowerCase();
+}
+
 function extensionOf(url) {
     try {
         const match = /\.(png|jpe?g|gif|webp|avif|bmp)$/i.exec(new URL(url).pathname);
@@ -83,11 +87,13 @@ function loadPreview(profileName, mediaBaseUrl) {
  * @param {Object} deps
  * @param {() => boolean} deps.hasChild TikTok 子程序是否在執行。
  * @param {() => {configured: boolean, target: string, reason: string}} deps.pressureSocket 專用測試 Socket 狀態。
+ * @param {() => {enabled: boolean, configured: boolean, targets: string[]}} deps.productionSocket 正式 Socket 狀態。
  * @returns {{serve: Function, dispose: () => void}}
  */
 function createPressureRoutes({
     hasChild = () => false,
     pressureSocket = () => ({ configured: false, target: '', reason: 'missing' }),
+    productionSocket = () => ({ enabled: false, configured: false, targets: [] }),
     mediaBaseUrl = () => process.env.MEDIA_BASE_URL || '',
     log = () => {},
     spawnProcess = spawn
@@ -149,6 +155,8 @@ function createPressureRoutes({
             id: job.id,
             profile: job.profile,
             mode: job.mode,
+            targetMode: job.targetMode,
+            endpoint: job.endpoint,
             dataset: job.dataset,
             rate: job.rate,
             duration: job.duration,
@@ -195,11 +203,13 @@ function createPressureRoutes({
             SCRIPT,
             '--profile', options.profile,
             '--mode', options.mode,
+            '--target-mode', options.targetMode,
             '--dataset', options.dataset,
             '--rate', String(options.rate),
             '--target', 'http://127.0.0.1:3332',
             '--json'
         ];
+        if (options.targetMode === 'capacity') args.push('--endpoint', options.endpoint);
         if (options.duration !== null) args.push('--duration', String(options.duration));
         if (options.messages !== null) args.push('--messages', String(options.messages));
 
@@ -213,6 +223,8 @@ function createPressureRoutes({
             id: `pressure-job-${Date.now().toString(36)}`,
             profile: options.profile,
             mode: options.mode,
+            targetMode: options.targetMode,
+            endpoint: options.endpoint,
             dataset: options.dataset,
             rate: options.rate,
             duration: options.duration,
@@ -241,7 +253,7 @@ function createPressureRoutes({
         });
         child.on('close', finishJob);
         addLog(`壓力測試開始：${options.profile} / ${options.mode} / ${options.dataset}`);
-        log(`[Pressure] 開始 profile=${options.profile} mode=${options.mode} dataset=${options.dataset} rate=${options.rate} socket=${pressureSocket().target}`);
+        log(`[Pressure] 開始 profile=${options.profile} mode=${options.mode} target=${options.targetMode}${options.endpoint ? ` endpoint=${options.endpoint}` : ''} dataset=${options.dataset} rate=${options.rate}`);
     }
 
     function validateOptions(body) {
@@ -272,7 +284,32 @@ function createPressureRoutes({
         if (duration !== null && messages !== null) {
             throw Object.assign(new Error('duration 與 messages 只能擇一'), { status: 400 });
         }
-        return { profile: profileName, mode, dataset, rate, duration, messages };
+
+        const targetMode = String(body.targetMode || 'verify');
+        if (!['capacity', 'verify'].includes(targetMode)) {
+            throw Object.assign(new Error('targetMode 必須是 capacity 或 verify'), { status: 400 });
+        }
+        let endpoint = '';
+        if (targetMode === 'capacity') {
+            const production = productionSocket();
+            if (!production.enabled) {
+                throw Object.assign(new Error('正式 Socket 未啟用，無法容量測試'), { status: 409, code: 'PRODUCTION_SOCKET_DISABLED' });
+            }
+            const targets = production.targets || [];
+            endpoint = String(body.endpoint || targets[0] || '').trim();
+            if (!endpoint || (endpoint !== '*' && !targets.includes(targetKey(endpoint)))) {
+                throw Object.assign(new Error('容量測試目標不在正式 Socket 清單'), { status: 400, code: 'CAPACITY_ENDPOINT_INVALID' });
+            }
+            endpoint = endpoint === '*' ? '*' : targetKey(endpoint);
+            if (body.capacityConfirmed !== true) {
+                throw Object.assign(new Error('容量測試需要確認目前沒有要保護的正式流量'), { status: 400, code: 'CAPACITY_CONFIRM_REQUIRED' });
+            }
+        } else {
+            if (!pressureSocket().configured) {
+                throw Object.assign(new Error('未設定可用的 PRESSURE_SOCKET_API'), { status: 409, code: 'PRESSURE_SOCKET_REQUIRED' });
+            }
+        }
+        return { profile: profileName, mode, targetMode, endpoint, dataset, rate, duration, messages };
     }
 
     function serve(req, res, authorized = false) {
@@ -308,7 +345,8 @@ function createPressureRoutes({
                 limits: LIMITS,
                 prerequisites: {
                     tiktok: Boolean(hasChild()),
-                    pressureSocket: pressureSocket()
+                    pressureSocket: pressureSocket(),
+                    productionSocket: productionSocket()
                 },
                 job: publicJob()
             });
@@ -371,23 +409,13 @@ function createPressureRoutes({
                 json(res, 409, { ok: false, code: 'RUNTIME_STOPPED', error: 'TikTok 子程序未運行，無法壓力測試' });
                 return true;
             }
-            const isolated = pressureSocket();
-            if (!isolated.configured) {
-                json(res, 409, {
-                    ok: false, code: 'PRESSURE_SOCKET_REQUIRED',
-                    error: isolated.reason === 'same-as-production'
-                        ? 'PRESSURE_SOCKET_API 與正式 Socket 相同，請改用獨立測試端點'
-                        : '未設定獨立的 PRESSURE_SOCKET_API，壓力測試已拒絕啟動'
-                });
-                return true;
-            }
             void readJson(req).then(body => {
                 try {
                     const options = validateOptions(body);
                     startJob(options, tokenFrom(req));
                     json(res, 202, { ok: true, job: publicJob() });
                 } catch (error) {
-                    json(res, error.status || 400, { ok: false, code: 'INVALID_PRESSURE_OPTIONS', error: error.message });
+                    json(res, error.status || 400, { ok: false, code: error.code || 'INVALID_PRESSURE_OPTIONS', error: error.message });
                 }
             }).catch(error => {
                 json(res, error.status || 400, { ok: false, code: 'INVALID_REQUEST', error: error.message });

@@ -71,6 +71,20 @@ test('SocketHub 依 category 扇出到接受該類別的端點', () => {
     assert.equal(chatOnly.sent[0].message, 'hi');
 });
 
+test('SocketHub.sendTo 只送指定 target，不會 fallback 到全部', () => {
+    const a = fakeEndpoint('a');
+    const b = fakeEndpoint('b');
+    a.target = '10.0.0.1:9322';
+    b.target = '10.0.0.2:9322';
+    const hub = new SocketHub({ endpoints: [a, b] });
+    assert.equal(hub.sendTo('10.0.0.2:9322', { type: 'StreamMessage' }), 1);
+    assert.equal(a.sent.length, 0);
+    assert.equal(b.sent.length, 1);
+    assert.equal(hub.sendTo('10.0.0.3:9322', { type: 'StreamMessage' }), 0);
+    assert.equal(a.sent.length, 0);
+    assert.equal(b.sent.length, 1);
+});
+
 test('SocketHub onSend 回報實際接受 payload 的端點數', () => {
     const calls = [];
     const all = fakeEndpoint('all');

@@ -6,6 +6,11 @@
     const state = {
         options: null,
         selected: 'baseline',
+        targetMode: 'capacity',
+        endpoint: '',
+        capacityConfirmed: false,
+        modesRendered: undefined,
+        targetRendered: undefined,
         preview: null,
         previewRendered: undefined,
         prereqRendered: undefined,
@@ -48,26 +53,115 @@
         el('error').textContent = message;
     }
 
+    function productionTargets() {
+        return state.options?.prerequisites?.productionSocket?.targets || [];
+    }
+
+    function renderModes() {
+        const prereq = state.options?.prerequisites || {};
+        const capacity = prereq.productionSocket?.enabled === true;
+        const verify = prereq.pressureSocket?.configured === true;
+        const running = state.job?.status === 'running';
+        const rendered = JSON.stringify({ capacity, verify, running, selected: state.targetMode });
+        if (state.modesRendered === rendered) return;
+        state.modesRendered = rendered;
+        const modes = [
+            { id: 'capacity', label: '正式容量測試', available: capacity },
+            { id: 'verify', label: '測試安全驗證', available: verify }
+        ];
+        el('modeTabs').replaceChildren(...modes.map(mode => {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = `pressure-mode${mode.id === state.targetMode ? ' selected' : ''}`;
+            button.textContent = mode.label;
+            button.disabled = running || !mode.available;
+            button.setAttribute('role', 'tab');
+            button.setAttribute('aria-selected', String(mode.id === state.targetMode));
+            button.addEventListener('click', () => {
+                if (button.disabled || mode.id === state.targetMode) return;
+                state.targetMode = mode.id;
+                state.capacityConfirmed = false;
+                state.endpoint = mode.id === 'capacity' ? (productionTargets()[0] || '') : '';
+                state.modesRendered = undefined;
+                state.targetRendered = undefined;
+                state.prereqRendered = undefined;
+                render();
+            });
+            return button;
+        }));
+    }
+
+    function renderTarget() {
+        const isCapacity = state.targetMode === 'capacity';
+        const targets = productionTargets();
+        const rendered = JSON.stringify({
+            mode: state.targetMode, endpoint: state.endpoint,
+            targets, confirmed: state.capacityConfirmed, running: state.job?.status === 'running'
+        });
+        if (state.targetRendered === rendered) return;
+        state.targetRendered = rendered;
+        if (!isCapacity) {
+            const text = document.createElement('span');
+            text.textContent = '目標：PRESSURE_SOCKET_API（由設定宣告）';
+            el('targetConfig').replaceChildren(text);
+            return;
+        }
+        const label = document.createElement('label');
+        label.textContent = '正式目標';
+        const select = document.createElement('select');
+        select.disabled = state.job?.status === 'running';
+        for (const target of targets) {
+            const option = document.createElement('option');
+            option.value = target;
+            option.textContent = target;
+            option.selected = target === state.endpoint;
+            select.appendChild(option);
+        }
+        const all = document.createElement('option');
+        all.value = '*';
+        all.textContent = '全部正式 Socket（進階）';
+        all.selected = state.endpoint === '*';
+        select.appendChild(all);
+        select.addEventListener('change', () => { state.endpoint = select.value; state.targetRendered = undefined; render(); });
+        label.appendChild(select);
+
+        const confirm = document.createElement('label');
+        const checkbox = document.createElement('input');
+        checkbox.type = 'checkbox';
+        checkbox.checked = state.capacityConfirmed;
+        checkbox.disabled = state.job?.status === 'running';
+        checkbox.addEventListener('change', () => { state.capacityConfirmed = checkbox.checked; state.targetRendered = undefined; render(); });
+        confirm.append(checkbox, document.createTextNode('我確認目前沒有要保護的正式流量'));
+        el('targetConfig').replaceChildren(label, confirm);
+    }
+
     function renderPrerequisites() {
         const prereq = state.options?.prerequisites || {};
         const pressureSocket = prereq.pressureSocket || {};
+        const production = prereq.productionSocket || {};
         // 狀態輪詢每 2 秒會呼叫 render()；前置條件沒變時不要重建 DOM。
         const rendered = JSON.stringify({
+            mode: state.targetMode,
             tiktok: prereq.tiktok === true,
             configured: pressureSocket.configured === true,
             target: pressureSocket.target || '',
-            reason: pressureSocket.reason || ''
+            reason: pressureSocket.reason || '',
+            productionEnabled: production.enabled === true,
+            productionTargets: production.targets || []
         });
         if (state.prereqRendered === rendered) return;
         state.prereqRendered = rendered;
-        const socketLabel = pressureSocket.configured
-            ? `測試 Socket：${pressureSocket.target || '已設定'}`
-            : (pressureSocket.reason === 'same-as-production'
-                ? '測試 Socket 與正式相同（已拒絕）'
-                : '未設定測試 Socket（不會使用正式 Socket）');
+        const isCapacity = state.targetMode === 'capacity';
+        const socketLabel = isCapacity
+            ? (production.enabled ? `正式 Socket（${production.targets?.length || 0} 個目標）` : '正式 Socket 未啟用')
+            : (pressureSocket.configured
+                ? `測試 Socket：${pressureSocket.target || '已設定'}`
+                : (pressureSocket.reason === 'same-as-production'
+                    ? '測試 Socket 與正式相同（已拒絕）'
+                    : '未設定測試 Socket（不會使用正式 Socket）'));
         const items = [
             ['TikTok 子程序', prereq.tiktok === true],
-            [socketLabel, pressureSocket.configured === true]
+            [socketLabel, isCapacity ? production.enabled === true : pressureSocket.configured === true]
         ];
         el('prereq').replaceChildren(...items.map(([label, ok]) => {
             const item = document.createElement('span');
@@ -163,9 +257,12 @@
         const running = job.status === 'running';
         const failed = job.status === 'error';
         dot.classList.add(running ? 'running' : failed ? 'error' : 'ok');
+        const target = job.targetMode === 'capacity'
+            ? `容量 ${job.endpoint || '全部'}`
+            : '安全驗證';
         if (running) {
             el('stateTitle').textContent = '壓力測試執行中';
-            el('stateDesc').textContent = `${job.profile} · ${job.mode} · ${elapsed(job.elapsedMs)}${job.stopping ? ' · 正在停止' : ''}`;
+            el('stateDesc').textContent = `${job.profile} · ${target} · ${elapsed(job.elapsedMs)}${job.stopping ? ' · 正在停止' : ''}`;
         } else if (failed) {
             el('stateTitle').textContent = '壓力測試失敗';
             el('stateDesc').textContent = job.error || `exit=${text(job.exitCode)}`;
@@ -195,7 +292,7 @@
         const metrics = [];
         if (job) {
             metrics.push(metric('Profile', job.profile));
-            metrics.push(metric('模式', job.mode));
+            metrics.push(metric('模式', job.targetMode === 'capacity' ? `容量：${job.endpoint || '全部'}` : '安全驗證'));
             metrics.push(metric('狀態', job.status));
             metrics.push(metric('耗時', elapsed(job.elapsedMs)));
         }
@@ -229,6 +326,8 @@
     }
 
     function render() {
+        renderModes();
+        renderTarget();
         renderPrerequisites();
         renderProfiles();
         renderPreview();
@@ -236,8 +335,14 @@
         renderResult();
         const running = state.job?.status === 'running';
         const prereq = state.options?.prerequisites || {};
-        const ready = prereq.tiktok === true && prereq.pressureSocket?.configured === true;
+        const capacityReady = prereq.productionSocket?.enabled === true
+            && (prereq.productionSocket?.targets || []).length > 0
+            && state.capacityConfirmed === true;
+        const verifyReady = prereq.pressureSocket?.configured === true;
+        const ready = prereq.tiktok === true
+            && (state.targetMode === 'capacity' ? capacityReady : verifyReady);
         el('start').disabled = state.busy || running || !ready;
+        el('start').textContent = state.targetMode === 'capacity' ? '開始容量測試' : '開始安全驗證';
         el('stop').disabled = state.busy || !running;
     }
 
@@ -246,6 +351,14 @@
         state.options = data;
         state.job = data.job || null;
         if (state.job?.profile) state.selected = state.job.profile;
+        if (state.job?.targetMode) state.targetMode = state.job.targetMode;
+        if (state.job?.endpoint) state.endpoint = state.job.endpoint;
+        const production = data.prerequisites?.productionSocket;
+        if (!state.endpoint && production?.targets?.length) state.endpoint = production.targets[0];
+        if (state.targetMode === 'capacity' && production?.enabled !== true
+            && data.prerequisites?.pressureSocket?.configured === true) {
+            state.targetMode = 'verify';
+        }
         state.lastOptionsAt = Date.now();
         render();
         if (state.preview?.profile !== state.selected) {
@@ -283,7 +396,14 @@
         setError('');
         render();
         try {
-            const data = await api('/api/pressure/start', { profile: state.selected });
+            const body = {
+                profile: state.selected,
+                targetMode: state.targetMode,
+                ...(state.targetMode === 'capacity'
+                    ? { endpoint: state.endpoint || productionTargets()[0] || '', capacityConfirmed: state.capacityConfirmed }
+                    : {})
+            };
+            const data = await api('/api/pressure/start', body);
             state.job = data.job;
         } catch (error) {
             setError(error.status === 401 ? '需要主服務登入；請重新整理並登入。' : error.message);

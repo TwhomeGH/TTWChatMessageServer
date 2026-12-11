@@ -33,6 +33,7 @@ export class SocketEndpoint {
     constructor({ url, enabled = true, filter, onConnect, onFailure, onRecover, logger = console, transportOptions = {} } = {}) {
         this.filter = normalizeFilter(filter);
         const { host, port } = parseSocketUrl(url);
+        this.target = `${host}:${port}`.toLowerCase();
         this.transport = new SocketTransport({ host, port, enabled, onConnect, onFailure, onRecover, logger, ...transportOptions });
     }
 
@@ -59,6 +60,7 @@ export class SocketEndpoint {
     /** 回傳此端點的連線與傳送統計。 */
     snapshot() {
         return {
+            target: this.target,
             filter: this.filter ? [...this.filter] : null,
             ...this.transport.snapshot()
         };

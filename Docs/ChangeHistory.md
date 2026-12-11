@@ -1,5 +1,32 @@
 # ChangeHistory
 
+## 2026.12.11 壓力測試雙模式：正式容量與安全驗證
+
+**類型**: 功能 · **檔案**: `PressureRoutes.cjs`、`Server.js`、`TikTok.js`、`SocketTestRoutes.cjs`、`ScriptLib/socket/hub.mjs`、`ScriptLib/socket/endpoint.mjs`、`scripts/replykit-pressure.mjs`、`assets/pressure.js`、`pressure.html`、`assets/pressure.css`、`Test/pressure_routes.test.cjs`、`Test/pressure_ui.cjs`、`Test/replykit_pressure.test.mjs`、`Test/socket_hub.test.mjs`、`.env.example`、`Docs/REPLYKIT_PRESSURE_TEST.md`、`Docs/WEB_UI.md`、`TestData/ReplyKitPressure/README.md`
+
+### 原因
+
+單獨用 `PRESSURE_SOCKET_API` 只能做安全驗證，不能代表正式 Socket 的容量；但壓力測試的字面目的就是測正式管線。因此拆成兩個語意明確的模式。
+
+### 修改
+
+- `/pressure` 新增模式切換：`正式容量測試`（預設）與 `測試安全驗證`。
+- 容量模式使用正式 `SOCKET_API`／`SOCKET_APIS`；預設單一 endpoint，可選 `*` 全部正式 endpoint。
+- 容量模式開始前必須確認目前沒有要保護的正式流量；API 驗證 endpoint 必須在正式清單內。
+- 安全驗證只使用 `PRESSURE_SOCKET_API`，不碰正式 endpoint。
+- `SocketHub` 新增 `sendTo(target, payload)`；找不到目標時回傳 0，不 fallback 到全部。
+- `SocketEndpoint` 保存 `target`（host:port），供單一 endpoint 選擇與診斷。
+- CLI 新增 `--target-mode capacity|verify` 與 `--endpoint`；capacity 必須指定 endpoint，verify 不可指定。
+- 暖機也依模式選擇目標。
+- 容量模式與安全驗證都保留 `isTest: true` 與 `[壓力測試]` 前綴。
+
+### 驗證
+
+- `Test/pressure_routes.test.cjs` 7 項、`Test/socket_hub.test.mjs` 新增 sendTo、`Test/replykit_pressure.test.mjs`、`Test/pressure_ui.cjs` 全過。
+- `npm run test:core`：420 項全過；`npm run lint`、`npm run check:css` 通過。
+
+---
+
 ## 2026.12.11 壓力測試訊息加上可見前綴
 
 **類型**: 改善 · **檔案**: `scripts/replykit-pressure.mjs`、`PressureRoutes.cjs`、`Test/replykit_pressure.test.mjs`、`Docs/REPLYKIT_PRESSURE_TEST.md`

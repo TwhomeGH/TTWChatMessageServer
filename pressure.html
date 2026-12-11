@@ -12,8 +12,8 @@
     <header class="page-header mb-5">
       <div>
         <p class="text-xs uppercase tracking-widest text-blue-300">Pressure</p>
-        <h1 class="text-2xl font-bold">ReplyKit 壓力測試</h1>
-        <p class="text-sm text-gray-400 mt-1">只透過獨立的 PRESSURE_SOCKET_API 送出合成訊息，不經 /chat，也不使用正式 Socket。</p>
+        <h1 class="text-2xl font-bold">Socket 壓力測試</h1>
+        <p class="text-sm text-gray-400 mt-1">容量測試直接使用正式 Socket；安全驗證只送 PRESSURE_SOCKET_API。兩者都不經 /chat。</p>
       </div>
       <nav class="flex flex-wrap items-center gap-3 text-sm" aria-label="頁面導覽">
         <a href="/runtime">運行狀態</a>
@@ -37,6 +37,8 @@
           <button id="stop" type="button" class="pressure-button pressure-button-danger" disabled>停止壓力測試</button>
         </div>
       </div>
+      <div id="modeTabs" class="pressure-modes" role="tablist" aria-label="測試模式"></div>
+      <div id="targetConfig" class="pressure-target"></div>
       <div id="prereq" class="pressure-prereq" aria-label="前置條件"></div>
       <p id="error" class="pressure-error" role="alert"></p>
     </section>

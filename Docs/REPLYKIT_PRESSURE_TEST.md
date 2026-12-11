@@ -9,35 +9,37 @@ ReplyKit 目前缺少可重複的 Socket 高壓力實機測試。既有聊天訊
 - TTW 端的 200 筆／1 MiB 待送佇列與 ReplyKit 端的接收、送佇列是否互相造成背壓。
 - 連線中斷後，TTW 重連與 ReplyKit listener／handshake 是否能恢復。
 
-這份文件是交給 `TTWChatMessageServer` 的需求說明。壓力測試**只測 Socket 本身**，固定走 raw `/api/socket/test`，不經 `/chat`；流程測試仍由 `/monitor` 的測試訊息負責，兩者不要混用。
+這份文件是交給 `TTWChatMessageServer` 的需求說明。所有壓力測試都固定走 raw `/api/socket/test`，不經 `/chat`；流程測試仍由 `/monitor` 的測試訊息負責，兩者不要混用。
 
-## 被測鏈路
+## 兩種目標模式
 
-```text
-壓力測試發送器
-  → POST /api/socket/test
-  → Server.js → TikTok.js handleRawSocketTest()
-  → 專用 PRESSURE_SOCKET_API
-  → ReplyKit SocketServer
-```
-
-這條路徑不經 filter／dedup／traffic／AutoClip／TTS，也不會呼叫任何平台留言 API。`StreamMessage` 與 `AdOverlay` 都可送。
-
-## 明確隔離
-
-壓力測試不得使用正式 `SOCKET_API`／`SOCKET_APIS`。必須另外設定：
+### 正式容量測試（capacity）
 
 ```text
-PRESSURE_SOCKET_API=tcp://192.168.0.159:9323
+發送器 → /api/socket/test（pressure: false）
+  → TikTok.js handleRawSocketTest()
+  → 正式 socketHub
+  → 指定 SOCKET_API／SOCKET_APIS endpoint（或 * 全部）
 ```
 
-規則：
+- 這是真正測正式管線容量。
+- 預設只送單一正式 endpoint；`endpoint: "*"` 才扇出到全部。
+- 需要確認目前沒有要保護的正式流量。
+- 會佔用正式 Socket 的連線、佇列與 CPU；`[壓力測試]` 標記只是辨識，不是隔離。
 
-- `PRESSURE_SOCKET_API` 未設定 → `/pressure` 拒絕啟動。
-- 與 `SOCKET_API`／`SOCKET_APIS` 正規化後相同 → 拒絕啟動。
-- 子程序建立獨立的 `pressureHub`，只連這個端點。
-- `isTest:true` 仍保留，但隔離不依賴接收端自行過濾。
-- 正式 Socket 不會收到壓力測試訊息，也不會出現在正式 monitor 即時列表。
+### 測試安全驗證（verify）
+
+```text
+發送器 → /api/socket/test（pressure: true）
+  → pressureHub
+  → PRESSURE_SOCKET_API
+```
+
+- 用來安全驗證格式、圖片、重連與程式改動。
+- 不碰正式 endpoint，但**不能宣稱是正式容量**。
+- `PRESSURE_SOCKET_API` 未設定或與正式清單相同時拒絕啟動。
+
+兩條路徑都不經 filter／dedup／traffic／AutoClip／TTS，也不會呼叫任何平台留言 API。`StreamMessage` 與 `AdOverlay` 都可送。
 
 ## 需要 TTW 提供的壓力測試組
 
@@ -139,11 +141,13 @@ OtherTool/Gift100.jpeg
 node scripts/replykit-pressure.mjs \
   --profile sustained \
   --mode raw \
+  --target-mode capacity \
+  --endpoint 192.168.0.159:9322 \
   --target http://127.0.0.1:3332 \
   --token "<authToken>"
 ```
 
-`--target` 是 TTW 主服務，不是 ReplyKit；ReplyKit 目標由 `PRESSURE_SOCKET_API` 決定。壓力測試需要 `--token` 或 `TTW_AUTH_TOKEN`（主服務登入 cookie）。
+`--target` 是 TTW 主服務，不是 ReplyKit。容量模式用 `--endpoint host:port` 或 `*`；安全驗證用 `--target-mode verify`，目標由 `PRESSURE_SOCKET_API` 決定。壓力測試需要 `--token` 或 `TTW_AUTH_TOKEN`（主服務登入 cookie）。
 
 建議參數：
 
@@ -151,6 +155,8 @@ node scripts/replykit-pressure.mjs \
 | --- | --- |
 | `--profile` | `baseline`／`sustained`／`high`／`ad`／`burst`／`boundary`／`reconnect` |
 | `--mode` | 只接受 `raw`；壓力測試固定走 `/api/socket/test`，可送 `StreamMessage` 與 `AdOverlay` |
+| `--target-mode` | `capacity`（正式容量）或 `verify`（測試安全驗證） |
+| `--endpoint` | capacity 專用：`host:port` 或 `*`；verify 不可指定 |
 | `--rate` | 每秒訊息數；0 表示不限速 |
 | `--duration` | 秒數；與 `--messages` 擇一 |
 | `--messages` | 固定訊息數 |
@@ -164,7 +170,7 @@ node scripts/replykit-pressure.mjs \
 - 全部加 `isTest: true`，訊息／廣告文字統一加 `[壓力測試] ` 前綴；`isTest` 是機器判斷，文字前綴是顯示層的第二道辨識。
 - 壓力測試不得污染正式熱度與 AutoClip。
 - 預設 `useTTS: false`，避免高頻 TTS 把壓力測試變成 TTS 測試。
-- 保留 `testDispatch.socket=true`、`testDispatch.notify=false`。
+- raw 路徑不使用 `testDispatch`；`handleRawSocketTest` 不會發 Bark／ntfy。
 - 支援 graceful stop；收到 SIGINT 後停止送新訊息，但讓既有佇列有限時間內送完。
 - 輸出摘要：`sent`、`accepted`、`filtered`、`duplicate`、`dropped`、`reconnects`、耗時、每秒實際送出量。
 
@@ -231,13 +237,14 @@ POST /api/pressure/start
 POST /api/pressure/stop
 ```
 
-- 沒有額外的「啟用壓力測試」開關；登入後只有「開始壓力測試」與「停止壓力測試」。
-- 同時只允許一個 job；`high`／`burst`／`boundary` 啟動前會再確認一次。
-- 頁面只顯示兩個前置條件：TikTok 子程序與專用 `PRESSURE_SOCKET_API`；MediaCache 只在媒體暖機時使用，不再列為壓力測試前置條件。測試 Socket 未設定或與正式相同時停用開始。MediaCache 位址仍由實際 `MediaCache.baseUrl` 解析。
+- 沒有額外的「啟用壓力測試」開關；登入後只有「開始」與「停止」。
+- 模式切換：`正式容量測試`（預設，使用正式 Socket）與 `測試安全驗證`（使用 `PRESSURE_SOCKET_API`）。
+- 容量模式預設單一正式 endpoint；可切到 `*` 全部正式 endpoint（進階，會影響所有目標）。開始前必須確認目前沒有要保護的正式流量。
+- 頁面只顯示兩個前置條件：TikTok 子程序與當前模式的 Socket；MediaCache 只在媒體暖機時使用。
 - 「本次測試內容」會列出該 profile 固定使用的素材檔名、預期 `/media/<hash>.<ext>`、筆數與全部訊息樣本（最多 200 筆，可捲動）。runner 依 JSONL 順序循環，不是從 MediaCache 隨機抽圖；暖機結果會回報每張圖片成功或失敗的名稱。
 - 停止會先送 CLI `stop`，讓既有請求收尾；Windows 不依賴 SIGINT。
 - 不提供匿名或本機免登入入口。壓力測試會產生實際負載，登入是必要邊界。
-- `isTest: true` 壓力訊息不會寫入 keyword 統計、audience 常客、traffic 場次、AutoClip 熱度或 monitor 歷史；只會送到專用壓力測試 Socket，不會出現在正式 Socket 或正式 monitor 即時列表。MediaCache 仍可能快取測試圖片，之後由 LRU 清理。
+- `isTest: true` 壓力訊息不會寫入 keyword 統計、audience 常客、traffic 場次、AutoClip 熱度或 monitor 歷史；容量模式會送到正式 Socket，`[壓力測試]` 只是辨識，不能當成隔離。MediaCache 仍可能快取測試圖片，之後由 LRU 清理。
 
 ## Payload 契約
 
@@ -262,7 +269,7 @@ POST /api/pressure/stop
 }
 ```
 
-壓力測試走 raw，不使用 `testDispatch`；`handleRawSocketTest` 一律不發 Bark／ntfy。`testDispatch` 只屬於 `/monitor` 的 `/chat` 流程測試。
+壓力測試走 raw，不使用 `testDispatch`；`handleRawSocketTest` 一律不發 Bark／ntfy。`testDispatch` 只屬於 `/monitor` 的 `/chat` 流程測試。容量模式與安全驗證都保留 `isTest: true` 與 `[壓力測試]` 前綴。
 
 ### AdOverlay
 

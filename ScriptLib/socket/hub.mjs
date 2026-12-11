@@ -64,14 +64,28 @@ export class SocketHub {
     /**
      * 直接送出一則已組好的 payload（依 category 過濾）。
      * @param {Object} payload
+     * @param {{only?: string}} [options] 只送指定 target（host:port）；省略＝全部。
      */
-    send(payload) {
+    send(payload, { only = '' } = {}) {
         let delivered = 0;
+        const target = String(only || '').toLowerCase();
         for (const endpoint of this.endpoints) {
+            if (target && endpoint.target !== target) continue;
             if (!endpoint.enabled || !endpoint.accepts(payload.category)) continue;
             if (endpoint.send(payload)) delivered++;
         }
-        this.onSend?.(payload, { endpoints: delivered });
+        this.onSend?.(payload, { endpoints: delivered, only: target || null });
+        return delivered;
+    }
+
+    /**
+     * 只送指定正式 endpoint；找不到時回傳 0，不會 fallback 到全部。
+     * @param {string} target host:port
+     * @param {Object} payload
+     * @returns {number}
+     */
+    sendTo(target, payload) {
+        return this.send(payload, { only: target });
     }
 
     /**

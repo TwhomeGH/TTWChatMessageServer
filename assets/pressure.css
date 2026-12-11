@@ -87,6 +87,65 @@
     background: #991b1b;
 }
 
+.pressure-modes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 14px 0 10px;
+}
+
+.pressure-mode {
+    padding: 8px 12px;
+    border: 1px solid #334155;
+    border-radius: 8px;
+    background: #111827;
+    color: #cbd5e1;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.pressure-mode.selected {
+    border-color: #3b82f6;
+    background: #172554;
+    color: #bfdbfe;
+}
+
+.pressure-mode:disabled {
+    cursor: not-allowed;
+    opacity: .5;
+}
+
+.pressure-target {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 10px;
+    font-size: 13px;
+    color: #cbd5e1;
+}
+
+.pressure-target select {
+    min-width: 220px;
+    max-width: 100%;
+    padding: 7px 9px;
+    border: 1px solid #334155;
+    border-radius: 7px;
+    background: #0f172a;
+    color: #e2e8f0;
+}
+
+.pressure-target label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.pressure-target input[type="checkbox"] {
+    width: 16px;
+    height: 16px;
+}
+
 .pressure-prereq {
     display: flex;
     flex-wrap: wrap;

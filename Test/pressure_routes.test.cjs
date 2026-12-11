@@ -44,6 +44,7 @@ function routes() {
     const pressure = createPressureRoutes({
         hasChild: () => true,
         pressureSocket: () => ({ configured: true, target: '192.168.0.159:9323', reason: '' }),
+        productionSocket: () => ({ enabled: true, configured: true, targets: ['192.168.0.159:9322'] }),
         mediaBaseUrl: () => 'http://192.168.0.102:3332',
         spawnProcess: (command, args, options) => {
             const child = fakeChild();
@@ -73,6 +74,7 @@ test('options 回傳 profiles、資料集、上限與前置條件', async () => 
     assert.ok(data.profiles.some(profile => profile.id === 'baseline'));
     assert.equal(data.prerequisites.tiktok, true);
     assert.equal(data.prerequisites.pressureSocket.configured, true);
+    assert.deepEqual(data.prerequisites.productionSocket.targets, ['192.168.0.159:9322']);
     assert.equal(data.limits.maxRate > 0, true);
 });
 
@@ -89,6 +91,32 @@ test('沒有獨立 PRESSURE_SOCKET_API 時拒絕啟動', async () => {
     assert.equal(response.status, 409);
     const data = JSON.parse(response.body);
     assert.equal(data.code, 'PRESSURE_SOCKET_REQUIRED');
+});
+
+test('容量模式需要確認與合法 endpoint；verify 需要測試 Socket', async () => {
+    const { pressure, spawns } = routes();
+    const headers = { origin: 'http://localhost', host: 'localhost' };
+    const noConfirm = await request(pressure.serve, {
+        url: '/api/pressure/start', method: 'POST', headers,
+        body: { profile: 'baseline', targetMode: 'capacity', endpoint: '192.168.0.159:9322' }
+    });
+    assert.equal(noConfirm.status, 400);
+    assert.equal(JSON.parse(noConfirm.body).code, 'CAPACITY_CONFIRM_REQUIRED');
+
+    const badEndpoint = await request(pressure.serve, {
+        url: '/api/pressure/start', method: 'POST', headers,
+        body: { profile: 'baseline', targetMode: 'capacity', endpoint: '10.0.0.1:9322', capacityConfirmed: true }
+    });
+    assert.equal(badEndpoint.status, 400);
+
+    const started = await request(pressure.serve, {
+        url: '/api/pressure/start', method: 'POST', headers,
+        body: { profile: 'baseline', targetMode: 'capacity', endpoint: '192.168.0.159:9322', capacityConfirmed: true }
+    });
+    assert.equal(started.status, 202);
+    assert.equal(spawns[0].args.includes('--target-mode'), true);
+    assert.equal(spawns[0].args.includes('capacity'), true);
+    assert.equal(spawns[0].args.includes('--endpoint'), true);
 });
 
 test('preview 顯示固定素材與訊息樣本，不是隨機挑選', async () => {

@@ -186,6 +186,8 @@ export function parseArgs(argv) {
         duration: profile.duration ?? null,
         messages: profile.messages ?? null,
         target: DEFAULT_TARGET,
+        targetMode: 'verify',
+        endpoint: '',
         token: process.env.TTW_AUTH_TOKEN || '',
         concurrency: 16,
         settleMs: 3000,
@@ -212,6 +214,8 @@ export function parseArgs(argv) {
         options.duration = null;
     }
     if (valueOf('--target') !== undefined) options.target = trimBase(valueOf('--target'));
+    if (valueOf('--target-mode') !== undefined) options.targetMode = valueOf('--target-mode');
+    if (valueOf('--endpoint') !== undefined) options.endpoint = String(valueOf('--endpoint') || '').trim();
     if (valueOf('--token') !== undefined) options.token = valueOf('--token');
     if (valueOf('--concurrency') !== undefined) options.concurrency = Number(valueOf('--concurrency'));
     if (valueOf('--settle-ms') !== undefined) options.settleMs = Number(valueOf('--settle-ms'));
@@ -222,6 +226,15 @@ export function parseArgs(argv) {
     if (argv.includes('--no-warmup')) options.warmup = false;
 
     if (options.mode !== 'raw') throw new Error('壓力測試只支援 raw；流程測試請用 /monitor');
+    if (!['capacity', 'verify'].includes(options.targetMode)) {
+        throw new Error('--target-mode 必須是 capacity 或 verify');
+    }
+    if (options.targetMode === 'verify' && options.endpoint) {
+        throw new Error('verify 模式不可指定 --endpoint');
+    }
+    if (options.targetMode === 'capacity' && !options.endpoint) {
+        throw new Error('capacity 模式需要 --endpoint（host:port 或 *）');
+    }
     if (!Number.isFinite(options.rate) || options.rate < 0) throw new Error('--rate 必須是 >= 0');
     if (options.duration !== null && (!Number.isFinite(options.duration) || options.duration <= 0)) {
         throw new Error('--duration 必須 > 0');
@@ -279,7 +292,7 @@ async function subscribeTestResults(target, onResult, signal) {
     }
 }
 
-async function warmupAssets({ target, token, assets, usedNames, signal, log }) {
+async function warmupAssets({ target, token, assets, usedNames, signal, log, targetMode, endpoint }) {
     const selected = [...new Set(usedNames)]
         .map(name => assets.get(name))
         .filter(asset => asset?.sourceUrl);
@@ -290,7 +303,9 @@ async function warmupAssets({ target, token, assets, usedNames, signal, log }) {
         const testId = `warmup-${Date.now().toString(36)}-${index}`;
         // 暖機也走測試 Socket，不經 /chat；payload 經 cachedMediaUrl 觸發 MediaCache。
         await postJson(`${target}/api/socket/test`, {
-            testId, normalize: true, pressure: true,
+            testId, normalize: true,
+            pressure: targetMode !== 'capacity',
+            endpoint: targetMode === 'capacity' ? endpoint : '',
             payload: {
                 type: 'StreamMessage', platform: 'Unknown', transport: 'userscript',
                 isTest: true, testId, msgId: testId, user: '壓力測試暖機',
@@ -338,6 +353,8 @@ function printHelp() {
   --rate <每秒訊息數；0=不限速>
   --duration <秒> | --messages <筆數>
   --target <TTW 位址>        預設 ${DEFAULT_TARGET}
+  --target-mode capacity|verify  預設 verify
+  --endpoint <host:port|*>   capacity 目標；* 代表全部正式 endpoint
   --token <登入 cookie>      壓力測試需要
   --concurrency <並行數>      預設 16
   --settle-ms <毫秒>          結束後等待 test-results
@@ -397,7 +414,7 @@ export async function runPressureTest(options) {
     });
 
     const warmup = (options.warmup ?? usedAssets.size > 0)
-        ? await warmupAssets({ target: options.target, token: options.token, assets: resolved.assets, usedNames: usedAssets, signal: abort.signal, log })
+        ? await warmupAssets({ target: options.target, token: options.token, assets: resolved.assets, usedNames: usedAssets, signal: abort.signal, log, targetMode: options.targetMode, endpoint: options.endpoint })
         : { attempted: 0, ready: 0, failed: 0 };
     if (!options.json) log(`暖機：${warmup.ready}/${warmup.attempted} 張圖片已進 MediaCache`);
 
@@ -419,7 +436,10 @@ export async function runPressureTest(options) {
         sidecar?.write({ at: Date.now(), testId, mode: options.mode, profile: options.profile, recordIndex });
         try {
             const response = await postJson(`${options.target}/api/socket/test`, {
-                testId, normalize: true, pressure: true, payload
+                testId, normalize: true,
+                pressure: options.targetMode !== 'capacity',
+                endpoint: options.targetMode === 'capacity' ? options.endpoint : '',
+                payload
             }, { token: options.token, timeoutMs: 20000 });
             if (response.ok) stats.httpOk++;
             else stats.httpErrors++;
@@ -475,6 +495,8 @@ export async function runPressureTest(options) {
         target: options.target,
         mediaBase,
         rate: options.rate,
+        targetMode: options.targetMode,
+        endpoint: options.endpoint || null,
         durationMs,
         sendDurationMs,
         actualRate: Number((stats.attempted / (sendDurationMs / 1000)).toFixed(2)),
@@ -486,7 +508,7 @@ export async function runPressureTest(options) {
 }
 
 function printSummary(summary) {
-    console.log(`profile=${summary.profile} mode=${summary.mode} run=${summary.runId}`);
+    console.log(`profile=${summary.profile} mode=${summary.mode} target=${summary.targetMode}${summary.endpoint ? ` endpoint=${summary.endpoint}` : ''} run=${summary.runId}`);
     console.log(`attempted=${summary.attempted} httpOk=${summary.httpOk} httpErrors=${summary.httpErrors} skipped=${summary.skipped}`);
     const results = Object.entries(summary.results).map(([key, value]) => `${key}:${value}`).join(',') || '—';
     console.log(`results=${results} noResult=${summary.noResult} endpoints=${summary.endpoints}`);

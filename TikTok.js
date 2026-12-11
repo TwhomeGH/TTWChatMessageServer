@@ -1168,14 +1168,19 @@ function handleRawSocketTest(message) {
             }
         }
         payload.isTest = true;
-        const endpoints = testHub.endpoints.filter(endpoint => endpoint.enabled).length;
-        testHub.send(payload);
-        reportTestResult(message.testId, endpoints > 0 ? 'sent' : 'noendpoints', 0,
+        const endpoint = String(message.endpoint || '').trim().toLowerCase();
+        const targetCount = endpoint && endpoint !== '*'
+            ? testHub.endpoints.filter(item => item.enabled && item.target === endpoint).length
+            : testHub.endpoints.filter(item => item.enabled).length;
+        const delivered = endpoint && endpoint !== '*'
+            ? testHub.sendTo(endpoint, payload)
+            : testHub.send(payload);
+        reportTestResult(message.testId, delivered > 0 ? 'sent' : 'noendpoints', 0,
             { status: 'skipped', channels: [] },
-            { mode: 'raw', pressure: message.pressure === true, endpoints });
+            { mode: 'raw', pressure: message.pressure === true, endpoint: endpoint || null, endpoints: targetCount });
     } catch (error) {
         reportTestResult(message.testId, 'error', 0, { status: 'skipped', channels: [] },
-            { mode: 'raw', pressure: message.pressure === true, endpoints: 0, error: error.message });
+            { mode: 'raw', pressure: message.pressure === true, endpoint: message.endpoint || null, endpoints: 0, error: error.message });
     }
 }
 

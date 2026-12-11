@@ -124,6 +124,12 @@ test('CLI profile 與覆寫參數可重現固定基線', () => {
     assert.equal(ad.mode, 'raw');
     assert.equal(ad.messages, 4);
     assert.equal(ad.dataset, 'messages-ad.jsonl');
+    assert.equal(parseArgs(['--profile', 'baseline']).targetMode, 'verify');
+    const capacity = parseArgs(['--target-mode', 'capacity', '--endpoint', '192.168.0.159:9322']);
+    assert.equal(capacity.targetMode, 'capacity');
+    assert.equal(capacity.endpoint, '192.168.0.159:9322');
+    assert.throws(() => parseArgs(['--target-mode', 'capacity']), /--endpoint/);
+    assert.throws(() => parseArgs(['--target-mode', 'verify', '--endpoint', 'x:1']), /不可指定/);
     const overridden = parseArgs(['--profile', 'baseline', '--messages', '30']);
     assert.equal(overridden.messages, 30);
     assert.equal(overridden.duration, null);
