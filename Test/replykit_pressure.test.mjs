@@ -110,12 +110,14 @@ test('邊界訊息不會超過單筆 256 KiB，且 ID 唯一', () => {
 test('CLI profile 與覆寫參數可重現固定基線', () => {
     assert.deepEqual(
         { mode: parseArgs(['--profile', 'baseline']).mode, rate: parseArgs(['--profile', 'baseline']).rate, duration: parseArgs(['--profile', 'baseline']).duration },
-        { mode: 'chat', rate: 1, duration: 120 }
+        { mode: 'chat', rate: 0.1, duration: 120 }
     );
     const burst = parseArgs(['--profile', 'burst']);
     assert.equal(burst.mode, 'raw');
-    assert.equal(burst.rate, 0);
-    assert.equal(burst.messages, 500);
+    assert.equal(burst.rate, 4);
+    assert.equal(burst.messages, 20);
+    assert.equal(parseArgs(['--profile', 'high']).rate, 1);
+    assert.equal(parseArgs(['--profile', 'sustained']).rate, 0.25);
     const ad = parseArgs(['--profile', 'ad']);
     assert.equal(ad.mode, 'raw');
     assert.equal(ad.messages, 4);

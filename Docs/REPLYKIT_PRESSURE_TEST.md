@@ -174,11 +174,11 @@ node scripts/replykit-pressure.mjs \
 
 | Profile | 模式 | 速率／總量 | 目的 |
 | --- | --- | ---: | --- |
-| `baseline` | `/chat` | 1 msg/s × 120s | 正常聊天基線 |
-| `sustained` | `/chat` | 10 msg/s × 300s | 持續聊天與 TTS／PiP |
-| `high` | raw | 50 msg/s × 120s | Socket 接收上限與佇列 |
+| `baseline` | `/chat` | 0.1 msg/s（6 則/分）× 120s | 接近實測安靜時段 |
+| `sustained` | `/chat` | 0.25 msg/s（15 則/分）× 240s | 接近實測 60 秒峰值 14 |
+| `high` | raw | 1 msg/s（60 則/分）× 120s | 高於常態但仍可觀測 |
 | `ad` | raw | 4 筆 × 1 msg/s | AdOverlay 單獨驗證；廣告不是爆量聊天 |
-| `burst` | raw | 500 筆一次送出 | 只送爆量聊天，瞬間背壓與丟棄行為 |
+| `burst` | raw | 20 筆 × 4 msg/s（約 5 秒） | 短暫突發，不是一次 500 筆 |
 | `boundary` | raw／`/chat` | 接近 256 KiB／1 MiB 邊界 | 大訊息、圖片、長文字 |
 | `reconnect` | raw | 送 30 秒後中斷連線／重啟 | 重連與 listener 恢復 |
 
@@ -190,6 +190,8 @@ Node.js：最多 200 筆、合計 1 MiB、30 秒有效
 ```
 
 如果測試速率超過這個上限，先丟棄的是 TTW 佇列，不是 ReplyKit。`high`／`burst` 必須同時記錄 TTW `[Socket] queued=… dropped=…`，否則不能把結果解讀成 ReplyKit 的問題。
+
+這些預設值刻意貼近實測：2026-12-11 唯一一場有訊息的樣本是 34 則／8.4 分鐘（約 4.1 則/分，60 秒峰值 14），其中聊天只有 5 則。先前 `10 msg/s`、`50 msg/s`、`500 筆一次` 是容量上限，不是實際直播頻率；要測容量請用 CLI 明確覆寫 `--rate`／`--messages`，不要當成日常壓力測試。
 
 ## Phase 1 已提供
 

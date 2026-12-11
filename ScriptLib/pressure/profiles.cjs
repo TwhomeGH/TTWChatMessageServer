@@ -5,35 +5,35 @@
 const PROFILES = {
     baseline: {
         label: '一般基線',
-        description: '1 msg/s × 120 秒，走 /chat。先確認正常聊天管線。',
+        description: '0.1 msg/s（6 則/分）× 120 秒，接近實測安靜時段。',
         mode: 'chat',
         dataset: 'messages-normal.jsonl',
-        rate: 1,
+        rate: 0.1,
         duration: 120
     },
     sustained: {
         label: '持續聊天',
-        description: '10 msg/s × 300 秒，走 /chat，含媒體與 TTS/PiP 壓力。',
+        description: '0.25 msg/s（15 則/分）× 240 秒，接近實測 60 秒峰值 14。',
         mode: 'chat',
         dataset: 'messages-media.jsonl',
-        rate: 10,
-        duration: 300
+        rate: 0.25,
+        duration: 240
     },
     high: {
         label: 'Socket 高頻',
-        description: '50 msg/s × 120 秒，走 raw，觀察 TTW 佇列與 ReplyKit 接收。',
+        description: '1 msg/s（60 則/分）× 120 秒，高於常態但仍可觀測。',
         mode: 'raw',
         dataset: 'messages-normal.jsonl',
-        rate: 50,
+        rate: 1,
         duration: 120
     },
     burst: {
-        label: '瞬間爆量',
-        description: '500 筆一次送出，走 raw；TTW 佇列可能先丟棄。',
+        label: '瞬間突發',
+        description: '20 筆、4 msg/s（約 5 秒），短暫突發；不再一次 500 筆。',
         mode: 'raw',
         dataset: 'messages-burst.jsonl',
-        rate: 0,
-        messages: 500
+        rate: 4,
+        messages: 20
     },
     ad: {
         label: 'AdOverlay 單獨',
@@ -53,10 +53,10 @@ const PROFILES = {
     },
     reconnect: {
         label: '斷線重連',
-        description: '30 秒 raw 發送；期間由人工重啟 ReplyKit 或中斷網路。',
+        description: '1 msg/s × 30 秒；期間由人工重啟 ReplyKit 或中斷網路。',
         mode: 'raw',
         dataset: 'messages-normal.jsonl',
-        rate: 5,
+        rate: 1,
         duration: 30
     }
 };

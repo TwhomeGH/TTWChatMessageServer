@@ -35,6 +35,7 @@
 - 新增 `GET /api/pressure/preview?profile=...` 與頁面「本次測試內容」：列出固定素材、預期 `/media` URL、模板筆數與全部訊息樣本；runner 依 JSONL 順序循環，不隨機挑選。
 - 修正狀態輪詢每 2 秒重建預覽 DOM 造成閃動與捲動位置重設；預覽內容未變時不再重建，UI 測試以標記節點驗證跨輪詢仍保留。
 - AdOverlay 從爆量與媒體資料集拆出：新增 `messages-ad.jsonl` 與 `ad` profile（4 筆、1 msg/s）；`messages-burst.jsonl` 只保留聊天，不再每 10 筆夾帶廣告。預覽的廣告文字改讀 `text`，不再顯示「無文字」。
+- 壓力測試預設頻率改貼近實測，不再用容量上限當日常測試：`baseline` 0.1 msg/s、`sustained` 0.25 msg/s、`high` 1 msg/s、`burst` 20 筆 × 4 msg/s、`reconnect` 1 msg/s。2026-12-11 樣本為 34 則／8.4 分鐘（約 4.1 則/分，60 秒峰值 14）；需要測容量時改用 CLI 明確覆寫 `--rate`／`--messages`。
 - `high`／`burst`／`boundary` 啟動前要求確認；頁面顯示 profile、耗時、attempted／httpOk／httpErrors、test-results、TTW Socket sent／queued／dropped／reconnects 與最近日誌。
 - profile／資料集／上限抽到 `ScriptLib/pressure/profiles.cjs`，CLI 與頁面共用。
 - Runtime 導覽新增「🧪 壓力測試」。

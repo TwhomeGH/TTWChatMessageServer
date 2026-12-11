@@ -29,4 +29,6 @@ node scripts/replykit-pressure.mjs \
 
 `raw` 模式需要登入 cookie；可設 `TTW_AUTH_TOKEN` 或傳 `--token`。`/chat` 模式不需要 token。
 
+預設 profile 依實測聊天頻率設計（約 4–15 則/分），不是把機器打到容量上限。要測容量請明確用 CLI 覆寫 `--rate`／`--messages`；`burst` 預設只有 20 筆、4 msg/s。
+
 高頻測試請同時開著 `/logs`，並以 `category=socket` 觀察 TTW 的 `sent`／`queued`／`dropped`。TTW 待送佇列上限是 200 筆、1 MiB、30 秒；`burst` 的丟棄不一定是 ReplyKit 的問題。
