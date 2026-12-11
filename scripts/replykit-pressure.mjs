@@ -124,19 +124,21 @@ function renderText(value, assets) {
  * 建立單筆 payload；chat 的 `img` 用公開來源，讓 TTW MediaCache 改寫；
  * raw AdOverlay 的文字 URL 也交給 TTW 的 normalize 改寫。
  */
+const PRESSURE_PREFIX = '[壓力測試] ';
+
 export function buildPayload(record, index, { assets, special, runId }) {
     const id = `${runId}-${String(index + 1).padStart(6, '0')}`;
     const kind = record.kind || 'chat';
     const user = record.user || '壓力測試';
-    const message = renderText(record.message, assets) + (record.padding ? 'x'.repeat(Number(record.padding) || 0) : '');
+    const message = PRESSURE_PREFIX + renderText(record.message, assets) + (record.padding ? 'x'.repeat(Number(record.padding) || 0) : '');
 
     if (kind === 'ad') {
         const icon = record.iconAsset ? assets.get(record.iconAsset) : null;
         return {
             type: 'AdOverlay', isTest: true, testId: id, user,
-            text: record.iconAsset && record.text?.includes('{{media:')
+            text: PRESSURE_PREFIX + (record.iconAsset && record.text?.includes('{{media:')
                 ? renderText(record.text, assets)
-                : renderText(record.text || record.message, assets),
+                : renderText(record.text || record.message, assets)),
             iconURL: icon ? icon.sourceUrl : '',
             useTTS: false
         };
@@ -292,7 +294,7 @@ async function warmupAssets({ target, token, assets, usedNames, signal, log }) {
             payload: {
                 type: 'StreamMessage', platform: 'Unknown', transport: 'userscript',
                 isTest: true, testId, msgId: testId, user: '壓力測試暖機',
-                message: `暖機 ${asset.name}`, img: asset.sourceUrl,
+                message: `[壓力測試] 暖機 ${asset.name}`, img: asset.sourceUrl,
                 isMain: false, useTTS: false
             }
         }, { token }).catch(() => null);

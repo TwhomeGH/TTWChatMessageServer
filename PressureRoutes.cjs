@@ -44,7 +44,7 @@ function loadPreview(profileName, mediaBaseUrl) {
         const refs = ['asset', 'assetNoExt', 'giftAsset', 'inlineAsset', 'inlineNoExt', 'iconAsset']
             .map(key => row[key]).filter(Boolean);
         for (const ref of refs) used.add(ref);
-        const message = String(row.message || row.text || '')
+        const message = '[壓力測試] ' + String(row.message || row.text || '')
             .replace(/\{\{(media|mediaNoExt):([^}]+)\}\}/g, (whole, kind, name) => {
                 const asset = assets.get(String(name).trim());
                 if (!asset) return whole;

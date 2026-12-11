@@ -46,6 +46,7 @@ test('一般聊天與加入事件帶 isTest、關閉通知並使用正確 isMain
     const chat = buildPayload(rows[0], 0, { assets: resolved.assets, special: resolved.special, runId: 'run' });
     assert.equal(chat.type, 'StreamMessage');
     assert.equal(chat.isTest, true);
+    assert.match(chat.message, /^\[壓力測試\] /);
     assert.deepEqual(chat.testDispatch, { socket: true, notify: false });
     assert.equal(chat.isMain, true);
     assert.equal(chat.useTTS, false);
@@ -86,6 +87,7 @@ test('媒體訊息解析 asset、內嵌圖片、data URI 與失效 URL', () => {
         { assets: resolved.assets, special: resolved.special, runId: 'run' });
     assert.equal(ad.type, 'AdOverlay');
     assert.equal(ad.isTest, true);
+    assert.match(ad.text, /^\[壓力測試\] /);
     assert.equal(ad.useTTS, false);
     assert.match(ad.iconURL, /^https:\/\/cdn\.jsdelivr\.net\//);
     assert.doesNotMatch(ad.text, /\{\{media:/);

@@ -1,5 +1,27 @@
 # ChangeHistory
 
+## 2026.12.11 壓力測試訊息加上可見前綴
+
+**類型**: 改善 · **檔案**: `scripts/replykit-pressure.mjs`、`PressureRoutes.cjs`、`Test/replykit_pressure.test.mjs`、`Docs/REPLYKIT_PRESSURE_TEST.md`
+
+### 原因
+
+壓力測試的辨識原本只靠 JSON `isTest: true` 與 `testId`，訊息本文沒有可見標記；若接收端忽略未知欄位，畫面上仍像真實聊天。僅靠 `isTest` 也不能避免測試流量佔用正式 Socket 的佇列與 CPU。
+
+### 修改
+
+- 所有壓力測試聊天、加入與 AdOverlay 文字加上 `[壓力測試] ` 前綴。
+- 暖機訊息同步加前綴。
+- `/pressure` 預覽顯示相同前綴，避免預覽與實際送出不一致。
+- 隔離規則不變：仍使用 `PRESSURE_SOCKET_API`，不自動 fallback 到正式 Socket；`isTest` 保留為機器判斷，文字前綴為顯示層第二道辨識。
+
+### 驗證
+
+- `Test/replykit_pressure.test.mjs` 與 `Test/pressure_routes.test.cjs` 共 13 項全過。
+- `Test/pressure_ui.cjs` 通過。
+
+---
+
 ## 2026.12.11 壓力測試頁前置條件收斂與避免輪詢閃動
 
 **類型**: 改善 · **檔案**: `assets/pressure.js`、`PressureRoutes.cjs`、`Server.js`、`Test/pressure_routes.test.cjs`、`Test/pressure_ui.cjs`、`Docs/REPLYKIT_PRESSURE_TEST.md`

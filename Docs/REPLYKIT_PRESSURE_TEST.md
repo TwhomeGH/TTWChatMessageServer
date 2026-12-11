@@ -161,7 +161,8 @@ node scripts/replykit-pressure.mjs \
 發送器要求：
 
 - 每筆使用唯一 `testId` 與 `msgId`，不可用真實平台 ID。
-- 全部加 `isTest: true`；壓力測試不得污染正式熱度與 AutoClip。
+- 全部加 `isTest: true`，訊息／廣告文字統一加 `[壓力測試] ` 前綴；`isTest` 是機器判斷，文字前綴是顯示層的第二道辨識。
+- 壓力測試不得污染正式熱度與 AutoClip。
 - 預設 `useTTS: false`，避免高頻 TTS 把壓力測試變成 TTS 測試。
 - 保留 `testDispatch.socket=true`、`testDispatch.notify=false`。
 - 支援 graceful stop；收到 SIGINT 後停止送新訊息，但讓既有佇列有限時間內送完。
@@ -251,7 +252,7 @@ POST /api/pressure/stop
   "testId": "replykit-pressure-000001",
   "msgId": "pressure-000001",
   "user": "壓力測試 0001",
-  "message": "壓力測試訊息 0001 🙂 https://example.com/media/<hash>.png",
+  "message": "[壓力測試] 壓力測試訊息 0001 🙂 https://example.com/media/<hash>.png",
   "img": "http://192.168.x.x:3332/media/<hash>.png",
   "giftImg": null,
   "isMain": true,
@@ -271,7 +272,7 @@ POST /api/pressure/stop
   "isTest": true,
   "testId": "replykit-ad-000001",
   "user": "壓力測試廣告",
-  "text": "贊助訊息 0001 https://example.com/media/<hash>.png",
+  "text": "[壓力測試] 贊助訊息 0001 https://example.com/media/<hash>.png",
   "iconURL": "http://192.168.x.x:3332/media/<hash>.png",
   "useTTS": false
 }
