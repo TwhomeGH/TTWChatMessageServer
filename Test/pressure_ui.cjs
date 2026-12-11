@@ -39,6 +39,20 @@ async function main() {
             }));
             return;
         }
+        if (url.pathname === '/api/pressure/preview') {
+            const profile = url.searchParams.get('profile') || 'baseline';
+            res.writeHead(200, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({
+                ok: true,
+                preview: {
+                    profile, mode: profile === 'high' ? 'raw' : 'chat',
+                    dataset: 'messages-normal.jsonl', messageCount: 20,
+                    assets: [{ name: 'avatar-neuro2', path: 'Emoji/Neuro2.png', mediaUrl: 'http://192.168.0.102:3332/media/hash.png' }],
+                    samples: [{ kind: 'chat', user: `樣本 ${profile}`, message: `訊息 ${profile}` }]
+                }
+            }));
+            return;
+        }
         if (url.pathname === '/api/pressure/status') {
             res.writeHead(200, { 'Content-Type': 'application/json' });
             res.end(JSON.stringify({ ok: true, job }));
@@ -89,8 +103,11 @@ async function main() {
         assert.equal(await page.$eval('#start', node => node.disabled), false);
         assert.equal(await page.$eval('#stop', node => node.disabled), true);
         assert.match(await page.$eval('#prereq', node => node.textContent), /TikTok 子程序/);
+        assert.match(await page.$eval('#previewSummary', node => node.textContent), /依序循環/);
+        assert.match(await page.$eval('#previewAssets', node => node.textContent), /avatar-neuro2/);
 
         await page.click('.pressure-profile[data-profile="high"]');
+        await page.waitForFunction(() => document.querySelector('#previewSummary').textContent.includes('raw'));
         await page.click('#start');
         await page.waitForFunction(() => document.querySelector('#stateTitle').textContent.includes('執行中'));
         assert.equal(requests.length, 1);

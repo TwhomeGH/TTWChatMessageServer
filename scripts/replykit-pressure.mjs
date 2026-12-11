@@ -283,6 +283,7 @@ async function warmupAssets({ target, token, assets, usedNames, signal, log }) {
         .filter(asset => asset?.sourceUrl);
     if (!selected.length) return { attempted: 0, ready: 0, failed: 0 };
     let ready = 0;
+    const items = [];
     for (const [index, asset] of selected.entries()) {
         const testId = `warmup-${Date.now().toString(36)}-${index}`;
         await postJson(`${target}/chat`, {
@@ -306,10 +307,11 @@ async function warmupAssets({ target, token, assets, usedNames, signal, log }) {
             finally { clearTimeout(timer); }
             await sleep(500);
         }
+        items.push({ name: asset.name, mediaUrl: asset.mediaUrl, ok });
         if (ok) ready++;
         else log?.(`暖機失敗：${asset.name} ${asset.mediaUrl}`);
     }
-    return { attempted: selected.length, ready, failed: selected.length - ready };
+    return { attempted: selected.length, ready, failed: selected.length - ready, items };
 }
 
 function makeSidecar(file) {

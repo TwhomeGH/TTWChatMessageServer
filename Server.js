@@ -449,7 +449,9 @@ const serveSocketTest = require('./SocketTestRoutes.cjs').createSocketTestRoutes
 
 const pressureRoutes = require('./PressureRoutes.cjs').createPressureRoutes({
     hasChild: () => Boolean(tiktokProcess && !tiktokProcess.killed),
-    socketConfigured: () => Boolean(process.env.SOCKET_API || process.env.SOCKET_APIS)
+    socketConfigured: () => Boolean(process.env.SOCKET_API || process.env.SOCKET_APIS),
+    // 使用 MediaCache 實際解析出的 LAN URL，避免未設定環境變數時頁面誤顯示 X。
+    mediaBaseUrl: () => defaultMediaCache.baseUrl
 });
 
 

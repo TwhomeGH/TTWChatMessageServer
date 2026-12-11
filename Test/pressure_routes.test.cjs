@@ -44,6 +44,7 @@ function routes() {
     const pressure = createPressureRoutes({
         hasChild: () => true,
         socketConfigured: () => true,
+        mediaBaseUrl: () => 'http://192.168.0.102:3332',
         spawnProcess: (command, args, options) => {
             const child = fakeChild();
             children.push(child);
@@ -72,7 +73,20 @@ test('options 回傳 profiles、資料集、上限與前置條件', async () => 
     assert.ok(data.profiles.some(profile => profile.id === 'baseline'));
     assert.equal(data.prerequisites.tiktok, true);
     assert.equal(data.prerequisites.socketConfigured, true);
+    assert.equal(data.prerequisites.mediaBaseUrl, 'http://192.168.0.102:3332');
     assert.equal(data.limits.maxRate > 0, true);
+});
+
+test('preview 顯示固定素材與訊息樣本，不是隨機挑選', async () => {
+    const { pressure } = routes();
+    const response = await request(pressure.serve, { url: '/api/pressure/preview?profile=sustained' });
+    assert.equal(response.status, 200);
+    const { preview } = JSON.parse(response.body);
+    assert.equal(preview.profile, 'sustained');
+    assert.ok(preview.messageCount > 0);
+    assert.ok(preview.samples.length > 0);
+    assert.ok(preview.assets.length > 0);
+    assert.ok(preview.assets.every(asset => asset.mediaUrl.startsWith('http://192.168.0.102:3332/media/')));
 });
 
 test('啟動會 spawn CLI、帶入 profile 與登入 token，完成後回傳 JSON 摘要', async () => {

@@ -221,6 +221,7 @@ node scripts/replykit-pressure.mjs --profile burst
 ```text
 /pressure            專用頁（需主服務登入）
 GET  /api/pressure/options
+GET  /api/pressure/preview?profile=...
 GET  /api/pressure/status
 POST /api/pressure/start
 POST /api/pressure/stop
@@ -228,7 +229,8 @@ POST /api/pressure/stop
 
 - 沒有額外的「啟用壓力測試」開關；登入後只有「開始壓力測試」與「停止壓力測試」。
 - 同時只允許一個 job；`high`／`burst`／`boundary` 啟動前會再確認一次。
-- 頁面顯示前置條件（TikTok 子程序、Socket 設定、MediaCache）、目前 profile、進度、TTW Socket sent／queued／dropped／reconnects 與最近日誌。
+- 頁面顯示前置條件（TikTok 子程序、Socket 設定、MediaCache）、目前 profile、進度、TTW Socket sent／queued／dropped／reconnects 與最近日誌。MediaCache 位址由實際 `MediaCache.baseUrl` 解析，不因未設定 `MEDIA_BASE_URL` 誤顯示 X。
+- 「本次測試內容」會列出該 profile 固定使用的素材檔名、預期 `/media/<hash>.<ext>`、筆數與前 6 筆訊息樣本。runner 依 JSONL 順序循環，不是從 MediaCache 隨機抽圖；暖機結果會回報每張圖片成功或失敗的名稱。
 - 停止會先送 CLI `stop`，讓既有請求收尾；Windows 不依賴 SIGINT。
 - 不提供匿名或本機免登入入口。壓力測試會產生實際負載，登入是必要邊界。
 - `isTest: true` 訊息不會寫入 keyword 統計、audience 常客、traffic 場次、AutoClip 熱度或 monitor 歷史；只會出現在即時 monitor、Socket 輸出與壓力測試頁。MediaCache 仍可能快取測試圖片，之後由 LRU 清理。

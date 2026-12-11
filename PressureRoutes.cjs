@@ -1,3 +1,4 @@
+const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
@@ -5,8 +6,75 @@ const { PROFILES, DATASETS, LIMITS } = require('./ScriptLib/pressure/profiles.cj
 
 const ROOT = __dirname;
 const SCRIPT = path.join(ROOT, 'scripts', 'replykit-pressure.mjs');
+const PRESSURE_DATA = path.join(ROOT, 'TestData', 'ReplyKitPressure');
 const LOG_LIMIT = 200;
 const STOP_GRACE_MS = 15000;
+
+function trimBase(value) {
+    return String(value || '').replace(/\/+$/, '');
+}
+
+function extensionOf(url) {
+    try {
+        const match = /\.(png|jpe?g|gif|webp|avif|bmp)$/i.exec(new URL(url).pathname);
+        if (match) return match[0].toLowerCase().replace(/\.jpeg$/i, '.jpg');
+    } catch { /* fall through */ }
+    return '.png';
+}
+
+/** 與 runner 相同的 manifest 解析，供頁面預覽實際會用的圖片。 */
+function loadPreview(profileName, mediaBaseUrl) {
+    const profile = PROFILES[profileName];
+    if (!profile) return null;
+    const base = trimBase(mediaBaseUrl);
+    const manifest = JSON.parse(fs.readFileSync(path.join(PRESSURE_DATA, 'manifest.json'), 'utf8'));
+    const assets = new Map();
+    for (const asset of manifest.assets || []) {
+        const hash = crypto.createHash('sha256').update(asset.sourceUrl).digest('hex');
+        assets.set(asset.name, {
+            ...asset,
+            mediaUrl: `${base}/media/${hash}${extensionOf(asset.sourceUrl)}`,
+            mediaUrlNoExt: `${base}/media/${hash}`
+        });
+    }
+    const rows = fs.readFileSync(path.join(PRESSURE_DATA, profile.dataset), 'utf8')
+        .split(/\r?\n/).filter(Boolean).map(line => JSON.parse(line));
+    const used = new Set();
+    const samples = rows.slice(0, 6).map(row => {
+        for (const key of ['asset', 'assetNoExt', 'giftAsset', 'inlineAsset', 'inlineNoExt', 'iconAsset']) {
+            if (row[key]) used.add(row[key]);
+        }
+        const message = String(row.message || '')
+            .replace(/\{\{(media|mediaNoExt):([^}]+)\}\}/g, (whole, kind, name) => {
+                const asset = assets.get(String(name).trim());
+                if (!asset) return whole;
+                return kind === 'mediaNoExt' ? asset.mediaUrlNoExt : asset.mediaUrl;
+            });
+        const preview = message.length > 160 ? `${message.slice(0, 160)}…` : message;
+        return {
+            kind: row.kind || 'chat',
+            user: row.user || '',
+            message: preview,
+            asset: row.asset || row.assetNoExt || row.inlineAsset || row.inlineNoExt || row.iconAsset || '',
+            padding: Number(row.padding) || 0
+        };
+    });
+    return {
+        profile: profileName,
+        mode: profile.mode,
+        dataset: profile.dataset,
+        messageCount: rows.length,
+        samples,
+        assets: [...used].map(name => {
+            const asset = assets.get(name);
+            return asset ? {
+                name, path: asset.path, sourceUrl: asset.sourceUrl,
+                mediaUrl: asset.mediaUrl, bytes: asset.bytes
+            } : { name, missing: true };
+        }),
+        specialCases: manifest.specialCases || {}
+    };
+}
 
 /**
  * ReplyKit 壓力測試頁與 API。
@@ -16,7 +84,12 @@ const STOP_GRACE_MS = 15000;
  * @param {() => boolean} deps.socketConfigured 是否設定 Socket 端點。
  * @returns {{serve: Function, dispose: () => void}}
  */
-function createPressureRoutes({ hasChild = () => false, socketConfigured = () => false, spawnProcess = spawn } = {}) {
+function createPressureRoutes({
+    hasChild = () => false,
+    socketConfigured = () => false,
+    mediaBaseUrl = () => process.env.MEDIA_BASE_URL || '',
+    spawnProcess = spawn
+} = {}) {
     let job = null;
     let stopTimer = null;
 
@@ -201,7 +274,7 @@ function createPressureRoutes({ hasChild = () => false, socketConfigured = () =>
 
     function serve(req, res, authorized = false) {
         const pathname = req.url.split('?')[0];
-        if (!['/pressure', '/api/pressure/options', '/api/pressure/start', '/api/pressure/stop', '/api/pressure/status'].includes(pathname)) {
+        if (!['/pressure', '/api/pressure/options', '/api/pressure/preview', '/api/pressure/start', '/api/pressure/stop', '/api/pressure/status'].includes(pathname)) {
             return false;
         }
         if (pathname === '/pressure') {
@@ -233,10 +306,24 @@ function createPressureRoutes({ hasChild = () => false, socketConfigured = () =>
                 prerequisites: {
                     tiktok: Boolean(hasChild()),
                     socketConfigured: Boolean(socketConfigured()),
-                    mediaBaseUrl: process.env.MEDIA_BASE_URL || ''
+                    mediaBaseUrl: trimBase(mediaBaseUrl())
                 },
                 job: publicJob()
             });
+            return true;
+        }
+        if (req.method === 'GET' && pathname === '/api/pressure/preview') {
+            const profile = String(new URL(req.url, 'http://localhost').searchParams.get('profile') || 'baseline');
+            try {
+                const preview = loadPreview(profile, mediaBaseUrl());
+                if (!preview) {
+                    json(res, 404, { ok: false, error: '未知的壓力測試 profile' });
+                    return true;
+                }
+                json(res, 200, { ok: true, preview });
+            } catch (error) {
+                json(res, 500, { ok: false, error: error.message });
+            }
             return true;
         }
         if (req.method === 'GET' && pathname === '/api/pressure/status') {

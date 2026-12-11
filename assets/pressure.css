@@ -170,6 +170,53 @@
     font-size: 11px;
 }
 
+.pressure-assets {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+    gap: 8px;
+    margin-bottom: 12px;
+}
+
+.pressure-asset {
+    min-width: 0;
+    padding: 9px 10px;
+    border: 1px solid #243047;
+    border-radius: 8px;
+    background: #0f172a;
+    font-size: 12px;
+}
+
+.pressure-asset strong {
+    display: block;
+    color: #e2e8f0;
+}
+
+.pressure-asset small {
+    display: block;
+    margin-top: 3px;
+    color: #94a3b8;
+    overflow-wrap: anywhere;
+}
+
+.pressure-samples {
+    display: grid;
+    gap: 6px;
+}
+
+.pressure-sample {
+    padding: 8px 10px;
+    border-left: 2px solid #334155;
+    background: #0b1220;
+    color: #cbd5e1;
+    font-size: 12px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+.pressure-sample span {
+    color: #93c5fd;
+}
+
 .pressure-metrics {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));

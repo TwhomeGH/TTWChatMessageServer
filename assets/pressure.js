@@ -6,6 +6,7 @@
     const state = {
         options: null,
         selected: 'baseline',
+        preview: null,
         job: null,
         busy: false,
         lastOptionsAt: 0
@@ -83,10 +84,45 @@
                 if (state.job?.status === 'running') return;
                 state.selected = profile.id;
                 renderProfiles();
+                loadPreview(profile.id).catch(error => setError(error.message));
             });
             fragment.append(button);
         }
         el('profiles').replaceChildren(fragment);
+    }
+
+    function renderPreview() {
+        const preview = state.preview;
+        if (!preview) {
+            el('previewSummary').textContent = '選擇 profile 後顯示固定素材與訊息樣本。';
+            el('previewAssets').replaceChildren();
+            el('previewSamples').replaceChildren();
+            return;
+        }
+        el('previewSummary').textContent =
+            `${preview.dataset} · ${preview.messageCount} 筆模板（依序循環，不是隨機挑選） · ${preview.mode}`;
+        el('previewAssets').replaceChildren(...(preview.assets || []).map(asset => {
+            const box = document.createElement('div');
+            box.className = 'pressure-asset';
+            const name = document.createElement('strong');
+            name.textContent = asset.name;
+            const path = document.createElement('small');
+            path.textContent = asset.path || '';
+            const url = document.createElement('small');
+            url.textContent = asset.mediaUrl || '缺少素材';
+            box.append(name, path, url);
+            return box;
+        }));
+        el('previewSamples').replaceChildren(...(preview.samples || []).map(sample => {
+            const row = document.createElement('div');
+            row.className = 'pressure-sample';
+            const meta = document.createElement('span');
+            meta.textContent = `[${sample.kind}] ${sample.user || '—'}${sample.asset ? ` · ${sample.asset}` : ''}${sample.padding ? ` · +${sample.padding} 字` : ''}`;
+            const message = document.createElement('div');
+            message.textContent = sample.message || '（AdOverlay／無文字）';
+            row.append(meta, message);
+            return row;
+        }));
     }
 
     function renderState() {
@@ -147,6 +183,10 @@
                 .map(([key, value]) => `${key}:${value}`).join(', ');
             metrics.push(metric('test-results', results || '—'));
             metrics.push(metric('無結果', summary.noResult));
+            if (summary.warmup) {
+                const failed = (summary.warmup.items || []).filter(item => item.ok === false).map(item => item.name);
+                metrics.push(metric('圖片暖機', `${summary.warmup.ready || 0}/${summary.warmup.attempted || 0}${failed.length ? ` · 失敗：${failed.join(', ')}` : ''}`));
+            }
             if (summary.ttwSocket) {
                 const socket = summary.ttwSocket;
                 metrics.push(metric('TTW Socket sent', socket.sent || 0));
@@ -166,6 +206,7 @@
     function render() {
         renderPrerequisites();
         renderProfiles();
+        renderPreview();
         renderState();
         renderResult();
         const running = state.job?.status === 'running';
@@ -181,6 +222,15 @@
         if (state.job?.profile) state.selected = state.job.profile;
         state.lastOptionsAt = Date.now();
         render();
+        if (state.preview?.profile !== state.selected) {
+            await loadPreview(state.selected);
+        }
+    }
+
+    async function loadPreview(profile) {
+        const data = await api(`/api/pressure/preview?profile=${encodeURIComponent(profile)}`);
+        state.preview = data.preview || null;
+        renderPreview();
     }
 
     async function loadStatus() {
