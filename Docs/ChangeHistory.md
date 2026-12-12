@@ -1,5 +1,29 @@
 # ChangeHistory
 
+## 2026.12.12 Time.html 跑馬燈清單分離
+
+**類型**: 改善 · **檔案**: `OtherTool/Time.html`、`OtherTool/Time.messages.example.js`、`.gitignore`、`Test/time_messages_ui.cjs`、`README.md`、`Docs/TEST_FILES_REFERENCE.md`
+
+### 原因
+
+`Time.html` 的跑馬燈訊息直接寫在頁面內，使用者每次改清單都要修改 tracked HTML；repo 更新時也容易和自己的內容衝突。
+
+### 修改
+
+- 預設清單移到 `OtherTool/Time.messages.example.js`。
+- `Time.html` 依序載入 example 與 optional `Time.messages.local.js`；local 覆寫 example。
+- `Time.messages.local.js` 加入 `.gitignore`，不提交。
+- 空陣列代表停用跑馬燈；`InitDisplay` 不再排程切換。
+- 保留既有效能修正：時間頁不重建 DOM、跑馬燈只在可見時播放動畫、整分切換。
+- 新增 `Test/time_messages_ui.cjs`，以 `file://` 驗證 example、local 覆寫與空清單。
+
+### 驗證
+
+- `node Test/time_messages_ui.cjs`：通過。
+- 既有 `npm run test:core`、lint、CSS 檢查見後續驗證。
+
+---
+
 ## 2026.12.11 壓力測試雙模式：正式容量與安全驗證
 
 **類型**: 功能 · **檔案**: `PressureRoutes.cjs`、`Server.js`、`TikTok.js`、`SocketTestRoutes.cjs`、`ScriptLib/socket/hub.mjs`、`ScriptLib/socket/endpoint.mjs`、`scripts/replykit-pressure.mjs`、`assets/pressure.js`、`pressure.html`、`assets/pressure.css`、`Test/pressure_routes.test.cjs`、`Test/pressure_ui.cjs`、`Test/replykit_pressure.test.mjs`、`Test/socket_hub.test.mjs`、`.env.example`、`Docs/REPLYKIT_PRESSURE_TEST.md`、`Docs/WEB_UI.md`、`TestData/ReplyKitPressure/README.md`

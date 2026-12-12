@@ -999,7 +999,7 @@ git update-index --no-assume-unchanged <file>
 
 這個資料夾是之前做的一些小工具
 
-`Time.html` 是很早以前我用在OBS瀏覽器來源 用來顯示當前時間的附加件
+`Time.html` 是很早以前我用在OBS瀏覽器來源 用來顯示當前時間的附加件。跑馬燈預設清單在 `Time.messages.example.js`；要改成自己的內容，請複製成 `Time.messages.local.js` 再編輯。`Time.messages.local.js` 不進 Git，更新 repo 不會覆蓋；沒有這個檔案時只會多一個 404，不影響時間頁。
 
 `NetFix.py` 則是平時用來FFMPEG重新編碼壓縮用 的小工具
 

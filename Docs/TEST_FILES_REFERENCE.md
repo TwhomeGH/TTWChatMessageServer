@@ -60,6 +60,7 @@ node Test/xxx.mjs
 | `Test/tiktok_test_dispatch.test.mjs` | 測試訊息的派發目標：漏帶 `testDispatch` 時不發通知，通知需明確 opt-in；Socket 可獨立關閉 |
 | `Test/pressure_routes.test.cjs` | `/pressure` 登入、options／preview、capacity／verify 目標、容量確認與 endpoint 驗證、單一 job、start 參數與 token、停止流程、非法 profile／rate／dataset／跨 Origin |
 | `Test/pressure_ui.cjs` | `/pressure` 前置條件（含測試 Socket）、預覽穩定性、profile 選擇、high 確認、開始／停止按鈕狀態 |
+| `Test/time_messages_ui.cjs` | `Time.html` 以 `file://` 載入：example 預設清單、local 覆寫、空清單停用跑馬燈 |
 | `Test/runtime_ui.cjs` | 運行狀態頁的狀態卡、聊天來源 badge、manual／browser 顯示、執行中收發開關／加開平台、IPC 診斷、重新檢查／停止 toast、390px 無溢出；輸出 `runtime-desktop.png`、`runtime-mobile.png` |
 | `Test/runtime_state.test.cjs` | 程序生命週期、停止逾時、啟動白名單、執行中加開平台、收發與診斷 API／runtime 狀態 |
 | `Test/runtime_diagnostics.test.cjs` | IPC 診斷白名單、snapshot／ping 區塊與未知命令拒絕 |

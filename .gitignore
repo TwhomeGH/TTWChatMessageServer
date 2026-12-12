@@ -8,6 +8,7 @@ send_messages.json
 gift_list.json
 gift_map.json
 emoji_map_local.json
+OtherTool/Time.messages.local.js
 
 *__pycache__
 

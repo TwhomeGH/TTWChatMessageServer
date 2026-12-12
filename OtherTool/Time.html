@@ -70,13 +70,16 @@
     }
 </style>
 
+<script src="./Time.messages.example.js"></script>
+<script src="./Time.messages.local.js"></script>
 <script language="JavaScript" type="text/javascript">
 
-    const MARQUEE_MESSAGES = [
-        "目前兼顧居家長者照護與個人研究開發，可能需不定時處理居家及臨時照護需求。現階段工作以兼職、彈性安排為主，工作時段需考量雙方可配合的時間窗口及既定就醫行程。",
-        "如果主播長時間靜止，如果直播畫面沒有卡住，要嘛就是去上廁所或者睡著了",
-        "松鼠推流 ReplyKIT — 基於 Apple ReplayKit 框架自主開發的 iOS 推流應用！"
-    ];
+    // example 提供預設值；local 存在時覆寫，空陣列代表停用跑馬燈。
+    const configuredMarqueeMessages = window.TTW_MARQUEE_MESSAGES;
+    const MARQUEE_MESSAGES = Array.isArray(configuredMarqueeMessages)
+        ? configuredMarqueeMessages.filter(item => typeof item === 'string' && item.trim())
+        : [];
+    const HAS_MARQUEE = MARQUEE_MESSAGES.length > 0;
 
     let isShowingMarquee = false;
     let marqueeIndex = 0;
@@ -139,7 +142,7 @@
     }
 
     function ShowMarquee() {
-        if (!isShowingMarquee) return;
+        if (!isShowingMarquee || !HAS_MARQUEE) return;
 
         const marquee = document.getElementById('Marquee');
         const marqueeContent = document.getElementById('MarqueeContent');
@@ -158,6 +161,11 @@
     }
 
     function SwitchToMarquee() {
+        if (!HAS_MARQUEE) {
+            ShowTime();
+            return;
+        }
+
         const timeEl = document.getElementById('Time');
         const marquee = document.getElementById('Marquee');
         
@@ -200,7 +208,7 @@
 
     function InitDisplay() {
         ShowTime();
-        scheduleAtNextMinute(SwitchToMarquee);
+        if (HAS_MARQUEE) scheduleAtNextMinute(SwitchToMarquee);
     }
 </script>
 
