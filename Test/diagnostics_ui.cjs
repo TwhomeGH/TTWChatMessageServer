@@ -190,6 +190,25 @@ async function main() {
         assert.equal(narrow.messageMaxHeight, '160px', '長內容應限制高度並可捲動');
         assert.ok(narrow.bodyOverflow <= 1, '窄螢幕不應出現水平溢出');
 
+        await page.setViewport({ width: 900, height: 900 });
+        await page.waitForFunction(() => document.querySelectorAll('#diagLogs .log-row').length === 2);
+        const stacked = await page.evaluate(() => {
+            const layout = document.querySelector('.diag-layout').getBoundingClientRect();
+            const aside = document.querySelector('.log-aside').getBoundingClientRect();
+            const main = document.querySelector('.log-main').getBoundingClientRect();
+            return {
+                columns: getComputedStyle(document.querySelector('.diag-layout')).gridTemplateColumns.split(' ').length,
+                layoutWidth: layout.width,
+                asideWidth: aside.width,
+                mainWidth: main.width,
+                horizontalOverflow: document.body.scrollWidth - window.innerWidth
+            };
+        });
+        assert.equal(stacked.columns, 1, '900px 應把分類側欄移到上方，不再保留固定左欄');
+        assert.ok(stacked.asideWidth >= stacked.layoutWidth - 2, '分類應佔滿整列');
+        assert.ok(stacked.mainWidth >= stacked.layoutWidth - 2, '主內容應佔滿整列');
+        assert.ok(stacked.horizontalOverflow <= 1, '900px 不應出現水平溢出');
+
         await page.setViewport({ width: 1024, height: 768 });
         await page.waitForFunction(() => document.querySelectorAll('#diagLogs .log-row').length === 2);
         const tablet = await page.evaluate(() => {

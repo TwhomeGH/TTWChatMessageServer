@@ -1,5 +1,26 @@
 # ChangeHistory
 
+## 2026.12.13 應用診斷窄螢幕改為上下堆疊
+
+**類型**: 修正 · **檔案**: `assets/diagnostics.css`、`Test/diagnostics_ui.cjs`
+
+### 原因
+
+`@media (max-width: 1200px)` 只把分類變成橫向 chips，卻仍保留 `250px + 1fr` 的 grid。視窗 860–1024px 時，分類側欄仍吃掉約 250px，右側摘要與日誌被壓縮，難以同時觀察。
+
+### 修改
+
+- `1024px` 以下把 `.diag-layout` 改成單欄、上下堆疊。
+- 分類側欄改成整列寬度，保留橫向 chips。
+- 主內容取得完整寬度，不再被固定左欄壓縮。
+- UI 測試新增 900px 幾何檢查：單欄、分類與主內容都佔滿列寬、無水平溢出。
+
+### 驗證
+
+- `node Test/diagnostics_ui.cjs`：通過。
+
+---
+
 ## 2026.12.12 壓力測試活動軌跡與日誌渲染穩定
 
 **類型**: 改善 · **檔案**: `scripts/replykit-pressure.mjs`、`assets/pressure.js`、`Test/pressure_ui.cjs`、`Docs/REPLYKIT_PRESSURE_TEST.md`、`Docs/LOGS.md`

@@ -308,3 +308,21 @@ body {
         white-space: normal;
     }
 }
+
+/* 平板／窄視窗不再保留 250px 側欄；分類改成上方橫向 chips，
+   讓主內容有完整寬度，避免右側日誌被壓成很窄一條。 */
+@media (max-width: 1024px) {
+    .log-layout.diag-layout {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: auto auto;
+    }
+
+    .log-layout.diag-layout .log-aside {
+        border-right: 0;
+        border-bottom: 1px solid var(--log-border);
+    }
+
+    .log-layout.diag-layout .log-main {
+        width: 100%;
+    }
+}
