@@ -25,6 +25,8 @@
     const autoScroll = $('diagAutoScroll');
     const refresh = $('diagRefresh');
     const reset = $('diagReset');
+    const exportJson = $('diagExportJson');
+    const exportRaw = $('diagExportRaw');
     const socketEnabled = $('diagSocketEnabled');
     const socketApply = $('diagSocketApply');
     const socketStatus = $('diagSocketStatus');
@@ -395,6 +397,44 @@
         }
     }
 
+    async function exportLogs(format) {
+        const params = new URLSearchParams({
+            format,
+            q: state.query,
+            category: state.category,
+            severity: state.severity,
+            session: state.session,
+            order: format === 'raw' ? 'asc' : state.order,
+            from: String(state.from),
+            to: String(state.to),
+            context: '0'
+        });
+        try {
+            const response = await fetch('/api/diagnostics/export?' + params, { cache: 'no-store' });
+            if (response.status === 401) {
+                showCallout('匯出需要主服務登入。', '/login?redirect=' + encodeURIComponent('/diagnostics'));
+                return;
+            }
+            if (!response.ok) throw new Error('HTTP ' + response.status);
+            const disposition = response.headers.get('content-disposition') || '';
+            const match = /filename="([^"]+)"/i.exec(disposition);
+            const fallback = format === 'raw' ? 'diagnostic.txt' : 'diagnostics.json';
+            const filename = match ? match[1] : fallback;
+            const blob = await response.blob();
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = filename;
+            document.body.append(link);
+            link.click();
+            link.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+            statusEl.textContent = `已匯出 ${format === 'raw' ? '原始文字' : 'JSON'}：${filename}`;
+        } catch (error) {
+            showCallout('匯出診斷失敗：' + error.message, null);
+        }
+    }
+
     function socketLabel(data) {
         const stateLabels = {
             off: '未啟用', connecting: '連線中', connected: '已連線', subscribed: '已訂閱',
@@ -556,6 +596,8 @@
         }
     });
     moreEl.addEventListener('click', () => load(true));
+    exportJson.addEventListener('click', () => exportLogs('json'));
+    exportRaw.addEventListener('click', () => exportLogs('raw'));
     socketApply.addEventListener('click', applySocketSubscription);
     socketEnabled.addEventListener('change', () => { socketDirty = true; });
     document.addEventListener('visibilitychange', () => {

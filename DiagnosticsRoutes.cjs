@@ -3,6 +3,40 @@ const os = require('node:os');
 const path = require('node:path');
 
 const MAX_BODY = 4 * 1024 * 1024;
+const VIEWER_TIME = /^\d{4}\/\d{2}\/\d{2}\s+\S*\d{1,2}:\d{2}:\d{2}$/;
+
+function pad2(value) {
+    return String(value).padStart(2, '0');
+}
+
+function localStamp(value) {
+    const date = new Date(Number(value) || Date.now());
+    return `${date.getFullYear()}/${pad2(date.getMonth() + 1)}/${pad2(date.getDate())} `
+        + `${pad2(date.getHours())}:${pad2(date.getMinutes())}:${pad2(date.getSeconds())}`;
+}
+
+function exportFilename(format, now = new Date()) {
+    const stamp = `${now.getFullYear()}${pad2(now.getMonth() + 1)}${pad2(now.getDate())}`
+        + `-${pad2(now.getHours())}${pad2(now.getMinutes())}${pad2(now.getSeconds())}`;
+    return `diagnostic-${stamp}.${format === 'raw' ? 'txt' : 'json'}`;
+}
+
+/** 轉成 ReplyKit Scripts/diagnostic_viewer.py 可讀的單行格式。 */
+function rawDiagnosticLine(entry) {
+    const time = VIEWER_TIME.test(String(entry.time || '').trim())
+        ? String(entry.time).trim()
+        : localStamp(entry.receivedAt);
+    const category = String(entry.category || 'Other').replace(/[[\]]/g, '').trim() || 'Other';
+    let body = String(entry.body || entry.title || '').replace(/\r?\n/g, ' ').trim();
+    // 原始 body 若已帶 `[Category]`，避免匯出後變成 `[Category] [Category] ...`。
+    const tag = `[${category}]`;
+    if (body.startsWith(tag)) body = body.slice(tag.length).trimStart();
+    const fields = Object.entries(entry.fields || {})
+        .filter(([, value]) => value != null && String(value).length <= 160)
+        .map(([key, value]) => `${key}=${String(value).replace(/\s+/g, '_')}`)
+        .join(' ');
+    return `${time}: [${category}] ${body}${fields ? ` ${fields}` : ''}`;
+}
 
 function json(res, status, value) {
     res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
@@ -80,7 +114,8 @@ function createDiagnosticsRoutes(store, { token = '', socketClient = null, resol
 
     function serveApi(req, res, authorized = false) {
         const url = new URL(req.url, 'http://localhost');
-        if (url.pathname !== '/api/diagnostics') return false;
+        const isExport = url.pathname === '/api/diagnostics/export';
+        if (!isExport && url.pathname !== '/api/diagnostics') return false;
         if (!authorized && !authorizedRead(req) && !authorizedLocal(req)) {
             json(res, 401, { ok: false, code: 'AUTH_REQUIRED', error: '請先登入，或提供 DIAGNOSTICS_TOKEN' });
             return true;
@@ -89,20 +124,66 @@ function createDiagnosticsRoutes(store, { token = '', socketClient = null, resol
             json(res, 405, { ok: false, error: '只支援 GET' });
             return true;
         }
-        json(res, 200, {
-            ok: true,
-            ...store.snapshot({
-                limit: Number(url.searchParams.get('limit')) || 500,
-                q: url.searchParams.get('q') || '',
-                category: url.searchParams.get('category') || '',
-                severity: url.searchParams.get('severity') || '',
-                session: url.searchParams.get('session') || '',
-                order: url.searchParams.get('order') === 'asc' ? 'asc' : 'desc',
-                from: Number(url.searchParams.get('from')) || 0,
-                to: Number(url.searchParams.get('to')) || 0,
-                context: Number(url.searchParams.get('context')) || 0
-            })
+        const filters = {
+            q: url.searchParams.get('q') || '',
+            category: url.searchParams.get('category') || '',
+            severity: url.searchParams.get('severity') || '',
+            session: url.searchParams.get('session') || '',
+            from: Number(url.searchParams.get('from')) || 0,
+            to: Number(url.searchParams.get('to')) || 0
+        };
+        if (!isExport) {
+            json(res, 200, {
+                ok: true,
+                ...store.snapshot({
+                    ...filters,
+                    limit: Number(url.searchParams.get('limit')) || 500,
+                    order: url.searchParams.get('order') === 'asc' ? 'asc' : 'desc',
+                    context: Number(url.searchParams.get('context')) || 0
+                })
+            });
+            return true;
+        }
+
+        const format = url.searchParams.get('format') === 'raw' ? 'raw' : 'json';
+        const order = format === 'raw' ? 'asc' : (url.searchParams.get('order') === 'asc' ? 'asc' : 'desc');
+        const snapshot = store.snapshot({
+            ...filters,
+            limit: store.maxLogs,
+            order,
+            context: 0
         });
+        const filename = exportFilename(format);
+        const disposition = `attachment; filename="${filename}"`;
+        if (format === 'raw') {
+            const text = snapshot.logs.map(rawDiagnosticLine).join('\n') + (snapshot.logs.length ? '\n' : '');
+            res.writeHead(200, {
+                'Content-Type': 'text/plain; charset=utf-8',
+                'Content-Disposition': disposition,
+                'Cache-Control': 'no-store',
+                'X-Content-Type-Options': 'nosniff'
+            });
+            res.end(text);
+            return true;
+        }
+        const payload = {
+            schema: 'ttwchat-diagnostics-export',
+            version: 1,
+            exportedAt: new Date().toISOString(),
+            source: 'TTWChatMessageServer /diagnostics',
+            filters: { ...filters, order },
+            total: snapshot.total,
+            summary: snapshot.summary,
+            logs: snapshot.logs.map(({ matched, ...entry }) => entry)
+        };
+        const body = JSON.stringify(payload, null, 2);
+        res.writeHead(200, {
+            'Content-Type': 'application/json; charset=utf-8',
+            'Content-Disposition': disposition,
+            'Cache-Control': 'no-store',
+            'X-Content-Type-Options': 'nosniff'
+        });
+        res.end(body);
         return true;
     }
 

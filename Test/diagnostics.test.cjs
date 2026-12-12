@@ -9,7 +9,7 @@ const { DiagnosticsSocketClient } = require('../ScriptLib/diagnostics/socket-cli
 const { createDiagnosticsRoutes } = require('../DiagnosticsRoutes.cjs');
 const { resolveDiagnosticsTarget } = require('../ScriptLib/diagnostics/target.cjs');
 
-function request(route, { url = '/post', method = 'POST', body = '', headers = {}, socket = null } = {}) {
+function request(route, { url = '/post', method = 'POST', body = '', headers = {}, socket = null, text = false } = {}) {
     return new Promise(resolve => {
         const req = new EventEmitter();
         req.url = url;
@@ -17,8 +17,19 @@ function request(route, { url = '/post', method = 'POST', body = '', headers = {
         req.headers = headers;
         if (socket) req.socket = socket;
         const res = {
-            writeHead(status) { this.status = status; },
-            end(value) { resolve({ status: this.status, body: value ? JSON.parse(value) : null }); }
+            writeHead(status, responseHeaders = {}) {
+                this.status = status;
+                this.headers = Object.fromEntries(
+                    Object.entries(responseHeaders || {}).map(([key, value]) => [key.toLowerCase(), value])
+                );
+            },
+            end(value) {
+                resolve({
+                    status: this.status,
+                    headers: this.headers || {},
+                    body: value == null ? null : (text ? String(value) : JSON.parse(value))
+                });
+            }
         };
         route(req, res);
         setImmediate(() => {
@@ -142,6 +153,50 @@ test('診斷 API 接受時間排序與收到時間範圍參數', async () => {
     });
     assert.equal(response.status, 200);
     assert.deepEqual(response.body.logs.map(line => line.body), ['second']);
+});
+
+test('診斷匯出提供結構化 JSON 與 ReplyKit viewer 可讀的原始文字', async () => {
+    const store = new DiagnosticsStore();
+    store.ingestLogs([
+        { time: '2026/12/13 03:00:00', title: 'ReplyKit', body: '[Pressure] first line\ncontinued', fields: { run: 'abc' } },
+        { time: '2026/12/13 03:00:01', title: 'ReplyKit', body: '[Pressure] second line' }
+    ]);
+    const routes = createDiagnosticsRoutes(store);
+    const socket = { remoteAddress: '127.0.0.1' };
+
+    const exported = await request(routes.serveApi, {
+        url: '/api/diagnostics/export?format=json&q=first',
+        method: 'GET',
+        socket
+    });
+    assert.equal(exported.status, 200);
+    assert.match(exported.headers['content-disposition'], /diagnostic-.*\.json/);
+    assert.equal(exported.body.schema, 'ttwchat-diagnostics-export');
+    assert.equal(exported.body.total, 1);
+    assert.equal(exported.body.logs[0].body, '[Pressure] first line\ncontinued');
+    assert.equal(exported.body.logs[0].fields.run, 'abc');
+
+    const raw = await request(routes.serveApi, {
+        url: '/api/diagnostics/export?format=raw',
+        method: 'GET',
+        socket,
+        text: true
+    });
+    assert.equal(raw.status, 200);
+    assert.match(raw.headers['content-disposition'], /diagnostic-.*\.txt/);
+    assert.match(raw.body, /^2026\/12\/13 03:00:00: \[Pressure\] first line continued run=abc$/m);
+    assert.match(raw.body, /^2026\/12\/13 03:00:01: \[Pressure\] second line$/m);
+});
+
+test('診斷匯出需要登入；未授權不產生檔案', async () => {
+    const store = new DiagnosticsStore();
+    store.ingestLogs({ title: 'Capture', body: 'secret' });
+    const routes = createDiagnosticsRoutes(store);
+    const blocked = await request(routes.serveApi, {
+        url: '/api/diagnostics/export?format=raw', method: 'GET'
+    });
+    assert.equal(blocked.status, 401);
+    assert.equal(blocked.body.code, 'AUTH_REQUIRED');
 });
 
 test('診斷 API 可用 DIAGNOSTICS_TOKEN 遠端讀取，未設定或錯誤 token 仍需登入', async () => {

@@ -115,6 +115,64 @@ x-diagnostics-token: <token>
 
 `from`／`to` 是 epoch 毫秒，依伺服器收到的 `receivedAt` 過濾；表格顯示的「時間」是外部應用提供的來源時間，因此篩選與排序標示為「收到時間」，避免來源時間格式不一致或批次補送造成排序錯亂。UI 的時間範圍有最近 15 分鐘、1／6／24 小時與自訂區間；自訂區間可只填開始或結束。
 
+## 匯出
+
+`/diagnostics` 工具列提供兩種匯出，兩者都套用目前的分類、嚴重度、Session、搜尋與收到時間範圍，並匯出**全部符合筆數**，不是只匯出目前頁面；`context` 不會混入匯出結果。
+
+```text
+GET /api/diagnostics/export?format=json&q=&category=&severity=&session=&order=desc&from=0&to=0
+GET /api/diagnostics/export?format=raw&q=&category=&severity=&session=&from=0&to=0
+```
+
+授權與 `GET /api/diagnostics` 相同：主服務登入、本機來源，或 `DIAGNOSTICS_TOKEN`。
+
+### JSON
+
+給其他 Agent 或工具後續分析用。內容包含：
+
+```json
+{
+  "schema": "ttwchat-diagnostics-export",
+  "version": 1,
+  "exportedAt": "2026-12-13T...",
+  "source": "TTWChatMessageServer /diagnostics",
+  "filters": {},
+  "total": 909,
+  "summary": {},
+  "logs": [
+    {
+      "time": "2026/12/13 凌晨3:38:42",
+      "receivedAt": 176...,
+      "title": "ReplyKit",
+      "body": "取得聊天室訊息...",
+      "category": "壓力測試",
+      "severity": "info",
+      "session": null,
+      "fields": {}
+    }
+  ]
+}
+```
+
+### 原始文字
+
+給 ReplyKit 的 `Scripts/diagnostic_viewer.py` 直接讀取。每筆日誌會轉成單行：
+
+```text
+2026/12/13 03:38:42: [壓力測試] 取得聊天室訊息 ... run=abc
+```
+
+- body 內的換行會壓成空白，避免破壞 viewer 的逐行解析。
+- 若原始 body 已帶 `[分類]`，會避免重複成 `[分類] [分類]`。
+- 來源時間若不符合 viewer 的時間格式，改用伺服器收到的時間。
+- 檔名為 `diagnostic-YYYYMMDD-HHMMSS.txt`，可直接執行：
+
+```bash
+python ReplyKit/Scripts/diagnostic_viewer.py "E:\Video5\crash-symbols\diagnostic-YYYYMMDD-HHMMSS.txt"
+```
+
+原始文字不包含頁面上的 UI 狀態或統計卡；那些在 JSON 的 `summary` 與 `filters`。
+
 ## Log I/O 是什麼
 
 頁面上的 **Log I/O** 卡片專指 `type:"diagnostic"`、`subsystem:"logio"` 的摘要，也就是應用程式**寫入 log 檔失敗**的次數與最後錯誤，不是 socket 外部日誌。

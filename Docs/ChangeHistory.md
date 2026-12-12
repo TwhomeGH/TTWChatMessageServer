@@ -1,5 +1,28 @@
 # ChangeHistory
 
+## 2026.12.13 應用診斷匯出 JSON 與 ReplyKit 原始文字
+
+**類型**: 功能 · **檔案**: `DiagnosticsRoutes.cjs`、`diagnostics.html`、`assets/diagnostics.js`、`Test/diagnostics.test.cjs`、`Test/diagnostics_ui.cjs`、`Docs/DIAGNOSTICS.md`、`Docs/TEST_FILES_REFERENCE.md`
+
+### 原因
+
+診斷頁只有畫面可看，沒有辦法把當場日誌交給其他 Agent 追查，也不能直接餵給 ReplyKit 的 `Scripts/diagnostic_viewer.py`。
+
+### 修改
+
+- 新增 `GET /api/diagnostics/export?format=json|raw`，套用目前的分類、嚴重度、Session、搜尋與收到時間範圍，匯出全部符合筆數，不包含 context 列。
+- JSON 格式包含 `schema`、`filters`、`total`、`summary` 與完整 `logs` 欄位，供 Agent 後續分析。
+- 原始文字格式為 `時間: [分類] body key=value`，body 換行壓成空白，可直接用 `diagnostic_viewer.py` 讀取。
+- 頁面工具列新增「匯出 JSON」與「匯出原始文字」。
+- 匯出沿用既有登入、本機來源或 `DIAGNOSTICS_TOKEN` 授權。
+
+### 驗證
+
+- `node --test Test/diagnostics.test.cjs`：14 項全過。
+- `node Test/diagnostics_ui.cjs`：通過（含兩種匯出按鈕）。
+
+---
+
 ## 2026.12.13 應用診斷窄螢幕改為上下堆疊
 
 **類型**: 修正 · **檔案**: `assets/diagnostics.css`、`Test/diagnostics_ui.cjs`

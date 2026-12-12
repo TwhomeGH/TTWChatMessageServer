@@ -11,6 +11,7 @@ async function main() {
     const pageHtml = fs.readFileSync(path.join(__dirname, '../diagnostics.html'));
     const socketPosts = [];
     const diagnosticRequests = [];
+    const exportRequests = [];
     const server = http.createServer((req, res) => {
         const url = new URL(req.url, 'http://127.0.0.1');
         if (url.pathname === '/diagnostics') {
@@ -39,6 +40,16 @@ async function main() {
                 ok: true, enabled: false, host: '', port: 9322, state: 'off', subscribed: false,
                 defaults: { host: '192.168.0.242', port: 9322 }
             }));
+            return;
+        }
+        if (url.pathname === '/api/diagnostics/export') {
+            exportRequests.push(url.toString());
+            const raw = url.searchParams.get('format') === 'raw';
+            res.writeHead(200, {
+                'Content-Type': raw ? 'text/plain; charset=utf-8' : 'application/json; charset=utf-8',
+                'Content-Disposition': `attachment; filename="diagnostic-test.${raw ? 'txt' : 'json'}"`
+            });
+            res.end(raw ? '2026/12/13 03:00:00: [Capture] export test\n' : '{"schema":"test"}');
             return;
         }
         if (url.pathname === '/api/diagnostics') {
@@ -150,6 +161,13 @@ async function main() {
         assert.equal(result.atTop, true);
         assert.match(result.diagnostic, /logio/);
         assert.equal(result.loginHidden, true);
+
+        await page.click('#diagExportRaw');
+        await page.click('#diagExportJson');
+        await new Promise(resolve => setTimeout(resolve, 120));
+        assert.equal(exportRequests.some(item => item.includes('format=raw')), true, '應可匯出原始文字');
+        assert.equal(exportRequests.some(item => item.includes('format=json')), true, '應可匯出 JSON');
+        assert.equal(exportRequests.every(item => item.includes('context=0')), true, '匯出只包含符合篩選的完整結果，不混入上下文列');
 
         const geometry = await page.evaluate(() => {
             const box = selector => document.querySelector(selector).getBoundingClientRect();
