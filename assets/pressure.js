@@ -124,6 +124,25 @@
         }
     }
 
+    function formatCount(value) {
+        const number = Number(value);
+        if (!Number.isFinite(number)) return '—';
+        return Number.isInteger(number) ? String(number) : number.toFixed(1);
+    }
+
+    function customEstimateText() {
+        const rate = Number(state.customRate);
+        const per15 = rate > 0 ? rate * 15 : 0;
+        if (state.customLimitMode === 'duration') {
+            const seconds = Number(state.customDuration);
+            if (!(rate > 0)) return `不限速，持續 ${formatCount(seconds)} 秒；總量依實際傳送速度而定`;
+            return `預估 ${formatCount(seconds)} 秒共 ${formatCount(rate * seconds)} 則；每 15 秒約 ${formatCount(per15)} 則`;
+        }
+        const messages = Number(state.customMessages);
+        if (!(rate > 0)) return `共 ${formatCount(messages)} 則；不限速，實際時間依傳送速度而定`;
+        return `共 ${formatCount(messages)} 則；以 ${formatCount(rate)}/s 約需 ${formatCount(messages / rate)} 秒（每 15 秒約 ${formatCount(per15)} 則）`;
+    }
+
     function renderCustomLoad(running) {
         const details = document.createElement('details');
         details.className = 'pressure-custom';
@@ -149,14 +168,21 @@
         const row = document.createElement('div');
         row.className = 'pressure-custom-row';
         const rateLabel = document.createElement('label');
-        rateLabel.textContent = 'rate';
+        rateLabel.textContent = '速率（則/秒）';
         const rate = document.createElement('input');
         rate.type = 'number';
         rate.min = '0';
         rate.step = '0.1';
         rate.value = String(state.customRate);
         rate.disabled = running || !state.customEnabled;
-        rate.addEventListener('input', () => { state.customRate = rate.value; updateStartButton(); });
+        const estimate = document.createElement('div');
+        estimate.className = 'pressure-custom-estimate';
+        const updateEstimate = () => { estimate.textContent = customEstimateText(); };
+        rate.addEventListener('input', () => {
+            state.customRate = rate.value;
+            updateEstimate();
+            updateStartButton();
+        });
         rateLabel.appendChild(rate);
 
         const mode = document.createElement('select');
@@ -177,15 +203,18 @@
         mode.addEventListener('change', () => {
             state.customLimitMode = mode.value;
             limit.value = String(state.customLimitMode === 'duration' ? state.customDuration : state.customMessages);
+            updateEstimate();
             updateStartButton();
         });
         limit.addEventListener('input', () => {
             if (state.customLimitMode === 'duration') state.customDuration = limit.value;
             else state.customMessages = limit.value;
+            updateEstimate();
             updateStartButton();
         });
         row.append(rateLabel, mode, limit);
-        details.appendChild(row);
+        details.append(row, estimate);
+        updateEstimate();
         return details;
     }
 

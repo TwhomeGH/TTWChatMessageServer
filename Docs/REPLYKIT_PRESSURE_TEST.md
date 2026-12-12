@@ -256,7 +256,7 @@ POST /api/pressure/stop
 - 沒有額外的「啟用壓力測試」開關；登入後只有「開始」與「停止」。
 - 模式切換：`正式容量測試`（預設，使用正式 Socket）與 `測試安全驗證`（使用 `PRESSURE_SOCKET_API`）。
 - 容量模式預設單一正式 endpoint；可切到 `*` 全部正式 endpoint（進階，會影響所有目標）。開始前必須確認目前沒有要保護的正式流量。
-- 容量模式內有收合的「進階自訂負載」：rate＋duration／messages；用來做容量探測，不新增第三個模式或導覽入口。
+- 容量模式內有收合的「進階自訂負載」：速率（則/秒）＋持續秒數／總筆數；即時顯示「預估總量」與「每 15 秒約幾則」，用來做容量探測，不新增第三個模式或導覽入口。
 - 頁面只顯示兩個前置條件：TikTok 子程序與當前模式的 Socket；MediaCache 只在媒體暖機時使用。
 - 「本次測試內容」會列出該 profile 固定使用的素材檔名、預期 `/media/<hash>.<ext>`、筆數與全部訊息樣本（最多 200 筆，可捲動）。runner 依 JSONL 順序循環，不是從 MediaCache 隨機抽圖；暖機結果會回報每張圖片成功或失敗的名稱。
 - 執行中每 1 秒輸出 `[Progress] sent=… rate=…/s httpOk=… errors=… pending=… results=… elapsed=… last=<testId>`，讓 `/pressure` 與 `/logs?category=pressure` 看得到活動軌跡；頁面日誌只有在新 job 或使用者原本貼底時才自動捲動。

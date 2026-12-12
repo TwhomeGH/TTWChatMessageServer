@@ -128,6 +128,7 @@ async function main() {
             inputs[1].value = '120';
             inputs[1].dispatchEvent(new Event('input', { bubbles: true }));
         });
+        assert.match(await page.$eval('.pressure-custom-estimate', node => node.textContent), /120 秒共 240 則/);
         await page.click('#start');
         await page.waitForFunction(() => document.querySelector('#stateTitle').textContent.includes('執行中'));
         assert.equal(requests.length, 1);

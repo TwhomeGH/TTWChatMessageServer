@@ -59,7 +59,7 @@
 
 - `/pressure` 新增模式切換：`正式容量測試`（預設）與 `測試安全驗證`。
 - 容量模式使用正式 `SOCKET_API`／`SOCKET_APIS`；預設單一 endpoint，可選 `*` 全部正式 endpoint。
-- 容量模式新增收合的「進階自訂負載」：rate＋duration／messages，用於容量上限探測，不新增第三個模式。
+- 容量模式新增收合的「進階自訂負載」：速率（則/秒）＋duration／messages，並即時顯示預估總量與每 15 秒約幾則；用於容量上限探測，不新增第三個模式。
 - 容量模式開始前必須確認目前沒有要保護的正式流量；API 驗證 endpoint 必須在正式清單內。
 - 安全驗證只使用 `PRESSURE_SOCKET_API`，不碰正式 endpoint。
 - `SocketHub` 新增 `sendTo(target, payload)`；找不到目標時回傳 0，不 fallback 到全部。
