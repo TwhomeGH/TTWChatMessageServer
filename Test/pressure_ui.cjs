@@ -70,7 +70,8 @@ async function main() {
                 job = {
                     id: 'job-1', profile: 'high', mode: 'raw', dataset: 'messages-normal.jsonl',
                     status: 'running', startedAt: Date.now(), elapsedMs: 1200,
-                    logs: ['壓力測試開始：high / raw'], summary: null, stopping: false
+                    logs: Array.from({ length: 60 }, (_, index) => `[Progress] sent=${index + 1}`),
+                    summary: null, stopping: false
                 };
                 res.writeHead(202, { 'Content-Type': 'application/json' });
                 res.end(JSON.stringify({ ok: true, job }));
@@ -129,6 +130,9 @@ async function main() {
         assert.equal(dialogs.length, 1, 'high profile 應跳確認');
         assert.equal(await page.$eval('#start', node => node.disabled), true);
         assert.equal(await page.$eval('#stop', node => node.disabled), false);
+        await page.$eval('#logs', node => { node.scrollTop = 0; });
+        await new Promise(resolve => setTimeout(resolve, 2200));
+        assert.equal(await page.$eval('#logs', node => node.scrollTop), 0);
 
         await page.click('#stop');
         await page.waitForFunction(() => document.querySelector('#stateTitle').textContent.includes('已停止'));

@@ -426,11 +426,22 @@ export async function runPressureTest(options) {
     let inFlight = new Set();
     const startedAt = Date.now();
     let sendEndedAt;
+    let lastTestId = '';
+    const progressTimer = setInterval(() => {
+        if (stop) return;
+        const results = Object.entries(stats.results)
+            .map(([key, value]) => `${key}:${value}`).join(',') || '—';
+        const elapsed = ((Date.now() - startedAt) / 1000).toFixed(1);
+        const actualRate = (stats.attempted / Math.max(0.1, Number(elapsed))).toFixed(2);
+        log(`[Progress] sent=${stats.attempted}${total === null ? '' : `/${total}`} rate=${actualRate}/s httpOk=${stats.httpOk} errors=${stats.httpErrors} pending=${pending.size} results=${results} elapsed=${elapsed}s last=${lastTestId || '—'}`);
+    }, 1000);
+    progressTimer.unref?.();
 
     const sendOne = async recordIndex => {
         const record = dataset[recordIndex % dataset.length];
         const payload = buildPayload(record, recordIndex, { assets: resolved.assets, special: resolved.special, runId });
         const testId = payload.testId;
+        lastTestId = testId;
         pending.add(testId);
         stats.attempted++;
         sidecar?.write({ at: Date.now(), testId, mode: options.mode, profile: options.profile, recordIndex });
@@ -465,11 +476,13 @@ export async function runPressureTest(options) {
     }
 
     await Promise.all(inFlight);
+    clearInterval(progressTimer);
     sendEndedAt = Date.now();
     if (!stop && options.settleMs > 0) await sleep(options.settleMs);
     abort.abort();
     await subscription;
     stats.noResult = pending.size;
+    log(`[Progress] 結束 sent=${stats.attempted} httpOk=${stats.httpOk} errors=${stats.httpErrors} noResult=${stats.noResult} results=${Object.entries(stats.results).map(([key, value]) => `${key}:${value}`).join(',') || '—'}`);
     await sidecar?.close();
     process.removeListener('SIGINT', onSigint);
     if (!process.stdin.isTTY) {

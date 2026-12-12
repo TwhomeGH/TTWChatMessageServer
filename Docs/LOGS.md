@@ -49,6 +49,7 @@ source=child
 category=filter    過濾器阻擋、FilterBlocked、過濾規則
 category=throttle  頻率規則阻擋、頻率摘要、Throttle
 category=pressure  [Pressure] 壓力測試開始／停止／結束
+                    [Progress] 每秒 sent／rate／httpOk／errors／pending／last
 ```
 
 `🚫` 阻擋事件會標成 `warn`，方便直接篩 `level=warn`；`/chat`、TikTok、Twitch、Kick、YouTube、Odysee 的過濾日誌都會帶 `欄位: message／user／throttle`，可區分是內容規則、帳號規則或頻率規則。

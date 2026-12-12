@@ -1,5 +1,28 @@
 # ChangeHistory
 
+## 2026.12.12 壓力測試活動軌跡與日誌渲染穩定
+
+**類型**: 改善 · **檔案**: `scripts/replykit-pressure.mjs`、`assets/pressure.js`、`Test/pressure_ui.cjs`、`Docs/REPLYKIT_PRESSURE_TEST.md`、`Docs/LOGS.md`
+
+### 原因
+
+壓力測試只有靜默執行，`/pressure` 看不到每秒送出量、HTTP 結果、pending 與最後 testId；另外日誌與 metrics 即使內容未變，狀態輪詢仍會重建 DOM，日誌被拉回底部。
+
+### 修改
+
+- CLI 每 1 秒輸出 `[Progress] sent=… rate=…/s httpOk=… errors=… pending=… results=… elapsed=… last=…`，結束再輸出一筆總結。
+- `/pressure` 的日誌只在內容變更時更新；新 job 或使用者原本貼底才自動捲動，往上查看時不會被拉回。
+- metrics 加上渲染指紋，內容未變不重建。
+- UI 測試新增「日誌往上捲後跨輪詢仍停在原位置」回歸。
+
+### 驗證
+
+- `Test/pressure_ui.cjs` 通過。
+- CLI 以不可達 target 實測 progress 輸出正常（HTTP errors 為預期）。
+- `npm run test:core`：420 項全過；`npm run lint`、`npm run check:css` 通過。
+
+---
+
 ## 2026.12.12 Time.html 跑馬燈清單分離
 
 **類型**: 改善 · **檔案**: `OtherTool/Time.html`、`OtherTool/Time.messages.example.js`、`.gitignore`、`Test/time_messages_ui.cjs`、`README.md`、`Docs/TEST_FILES_REFERENCE.md`

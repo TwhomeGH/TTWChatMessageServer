@@ -15,6 +15,8 @@
         previewRendered: undefined,
         prereqRendered: undefined,
         profilesRendered: undefined,
+        metricsRendered: undefined,
+        logsJobId: undefined,
         job: null,
         busy: false,
         lastOptionsAt: 0
@@ -290,39 +292,56 @@
         const job = state.job;
         const summary = job?.summary;
         const metrics = [];
+        const add = (label, value) => metrics.push([label, value]);
         if (job) {
-            metrics.push(metric('Profile', job.profile));
-            metrics.push(metric('模式', job.targetMode === 'capacity' ? `容量：${job.endpoint || '全部'}` : '安全驗證'));
-            metrics.push(metric('狀態', job.status));
-            metrics.push(metric('耗時', elapsed(job.elapsedMs)));
+            add('Profile', job.profile);
+            add('模式', job.targetMode === 'capacity' ? `容量：${job.endpoint || '全部'}` : '安全驗證');
+            add('狀態', job.status);
+            add('耗時', elapsed(job.elapsedMs));
         }
         if (summary) {
-            metrics.push(metric('送出筆數', summary.attempted));
-            metrics.push(metric('HTTP 成功', summary.httpOk));
-            metrics.push(metric('HTTP 錯誤', summary.httpErrors));
-            metrics.push(metric('實際速率', `${summary.actualRate || 0}/s`));
+            add('送出筆數', summary.attempted);
+            add('HTTP 成功', summary.httpOk);
+            add('HTTP 錯誤', summary.httpErrors);
+            add('實際速率', `${summary.actualRate || 0}/s`);
             const results = Object.entries(summary.results || {})
                 .map(([key, value]) => `${key}:${value}`).join(', ');
-            metrics.push(metric('test-results', results || '—'));
-            metrics.push(metric('無結果', summary.noResult));
+            add('test-results', results || '—');
+            add('無結果', summary.noResult);
             if (summary.warmup) {
                 const failed = (summary.warmup.items || []).filter(item => item.ok === false).map(item => item.name);
-                metrics.push(metric('圖片暖機', `${summary.warmup.ready || 0}/${summary.warmup.attempted || 0}${failed.length ? ` · 失敗：${failed.join(', ')}` : ''}`));
+                add('圖片暖機', `${summary.warmup.ready || 0}/${summary.warmup.attempted || 0}${failed.length ? ` · 失敗：${failed.join(', ')}` : ''}`);
             }
             if (summary.ttwSocket) {
                 const socket = summary.ttwSocket;
-                metrics.push(metric('TTW Socket sent', socket.sent || 0));
-                metrics.push(metric('TTW queued / dropped', `${socket.queued || 0} / ${socket.dropped || 0}`));
-                metrics.push(metric('TTW 重連', socket.reconnects || 0));
+                add('TTW Socket sent', socket.sent || 0);
+                add('TTW queued / dropped', `${socket.queued || 0} / ${socket.dropped || 0}`);
+                add('TTW 重連', socket.reconnects || 0);
             }
         }
-        el('metrics').replaceChildren(...metrics);
+        const metricsKey = JSON.stringify(metrics);
+        if (state.metricsRendered !== metricsKey) {
+            state.metricsRendered = metricsKey;
+            el('metrics').replaceChildren(...metrics.map(([label, value]) => metric(label, value)));
+        }
+
         const logs = job?.logs || [];
-        el('logs').textContent = logs.length ? logs.join('\n') : '尚無日誌。';
-        el('logs').scrollTop = el('logs').scrollHeight;
-        el('resultHint').textContent = job
+        const logText = logs.length ? logs.join('\n') : '尚無日誌。';
+        const logEl = el('logs');
+        const newJob = state.logsJobId !== job?.id;
+        state.logsJobId = job?.id;
+        if (logEl.textContent !== logText) {
+            // 只有新 job 或使用者原本貼底時才自動捲動；往上查看時不要每 2 秒被拉回底部。
+            const previousScroll = logEl.scrollTop;
+            const atBottom = previousScroll + logEl.clientHeight >= logEl.scrollHeight - 8;
+            logEl.textContent = logText;
+            if (newJob || atBottom) logEl.scrollTop = logEl.scrollHeight;
+            else logEl.scrollTop = previousScroll;
+        }
+        const hint = job
             ? (job.status === 'running' ? '執行中；停止會先停止送新訊息，再等待收尾。' : '結果保留在目前頁面；重新整理後仍可從狀態 API 讀取。')
             : '尚未執行壓力測試。';
+        if (el('resultHint').textContent !== hint) el('resultHint').textContent = hint;
     }
 
     function render() {

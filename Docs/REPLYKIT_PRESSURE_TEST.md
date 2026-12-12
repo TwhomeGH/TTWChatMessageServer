@@ -242,6 +242,7 @@ POST /api/pressure/stop
 - 容量模式預設單一正式 endpoint；可切到 `*` 全部正式 endpoint（進階，會影響所有目標）。開始前必須確認目前沒有要保護的正式流量。
 - 頁面只顯示兩個前置條件：TikTok 子程序與當前模式的 Socket；MediaCache 只在媒體暖機時使用。
 - 「本次測試內容」會列出該 profile 固定使用的素材檔名、預期 `/media/<hash>.<ext>`、筆數與全部訊息樣本（最多 200 筆，可捲動）。runner 依 JSONL 順序循環，不是從 MediaCache 隨機抽圖；暖機結果會回報每張圖片成功或失敗的名稱。
+- 執行中每 1 秒輸出 `[Progress] sent=… rate=…/s httpOk=… errors=… pending=… results=… elapsed=… last=<testId>`，讓 `/pressure` 與 `/logs?category=pressure` 看得到活動軌跡；頁面日誌只有在新 job 或使用者原本貼底時才自動捲動。
 - 停止會先送 CLI `stop`，讓既有請求收尾；Windows 不依賴 SIGINT。
 - 不提供匿名或本機免登入入口。壓力測試會產生實際負載，登入是必要邊界。
 - `isTest: true` 壓力訊息不會寫入 keyword 統計、audience 常客、traffic 場次、AutoClip 熱度或 monitor 歷史；容量模式會送到正式 Socket，`[壓力測試]` 只是辨識，不能當成隔離。MediaCache 仍可能快取測試圖片，之後由 LRU 清理。
