@@ -9,7 +9,7 @@ const { browserPath } = require('./browser_path.cjs');
 const ROOT = path.resolve(__dirname, '..');
 const PROFILES = [
     { id: 'baseline', label: '一般基線', description: '基線', mode: 'chat', dataset: 'messages-normal.jsonl', rate: 1 },
-    { id: 'high', label: 'Socket 高頻', description: '高頻', mode: 'raw', dataset: 'messages-normal.jsonl', rate: 50 }
+    { id: 'high', label: 'Socket 高頻', description: '高頻', mode: 'raw', dataset: 'messages-normal.jsonl', rate: 1, duration: 120 }
 ];
 
 async function main() {
@@ -120,12 +120,21 @@ async function main() {
         assert.equal(await page.$eval('#start', node => node.disabled), false);
         await page.click('.pressure-profile[data-profile="high"]');
         await page.waitForFunction(() => document.querySelector('#previewSummary').textContent.includes('raw'));
+        await page.click('.pressure-custom summary');
+        await page.click('.pressure-custom > label input[type="checkbox"]');
+        await page.$$eval('.pressure-custom-row input[type="number"]', (inputs) => {
+            inputs[0].value = '2';
+            inputs[0].dispatchEvent(new Event('input', { bubbles: true }));
+            inputs[1].value = '120';
+            inputs[1].dispatchEvent(new Event('input', { bubbles: true }));
+        });
         await page.click('#start');
         await page.waitForFunction(() => document.querySelector('#stateTitle').textContent.includes('執行中'));
         assert.equal(requests.length, 1);
         assert.deepEqual(requests[0].body, {
             profile: 'high', targetMode: 'capacity',
-            endpoint: '192.168.0.159:9322', capacityConfirmed: true
+            endpoint: '192.168.0.159:9322', capacityConfirmed: true,
+            rate: 2, duration: 120
         });
         assert.equal(dialogs.length, 1, 'high profile 應跳確認');
         assert.equal(await page.$eval('#start', node => node.disabled), true);

@@ -111,12 +111,17 @@ test('容量模式需要確認與合法 endpoint；verify 需要測試 Socket', 
 
     const started = await request(pressure.serve, {
         url: '/api/pressure/start', method: 'POST', headers,
-        body: { profile: 'baseline', targetMode: 'capacity', endpoint: '192.168.0.159:9322', capacityConfirmed: true }
+        body: {
+            profile: 'baseline', targetMode: 'capacity', endpoint: '192.168.0.159:9322',
+            capacityConfirmed: true, rate: 5, duration: 10
+        }
     });
     assert.equal(started.status, 202);
     assert.equal(spawns[0].args.includes('--target-mode'), true);
     assert.equal(spawns[0].args.includes('capacity'), true);
     assert.equal(spawns[0].args.includes('--endpoint'), true);
+    assert.equal(spawns[0].args[spawns[0].args.indexOf('--rate') + 1], '5');
+    assert.equal(spawns[0].args[spawns[0].args.indexOf('--duration') + 1], '10');
 });
 
 test('preview 顯示固定素材與訊息樣本，不是隨機挑選', async () => {

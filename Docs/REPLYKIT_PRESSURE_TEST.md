@@ -21,9 +21,9 @@ profile 刻意分成不同層級，避免把「真實頻率」和「容量上限
 | 高於常態 | `high` | 短時間高於實際頻率時是否可觀測 | 不是正式流量預估 |
 | 短暫突發 | `burst` | 短叢發是否造成佇列背壓 | 不是持續高頻 |
 | 邊界／重連 | `boundary`、`reconnect` | 單筆上限與斷線恢復 | 不是吞吐量 |
-| 容量探測 | CLI 自訂 `--rate`／`--messages` | 系統上限在哪 | 不是日常壓力測試 |
+| 容量探測 | capacity 的「進階自訂負載」或 CLI `--rate`／`--duration`／`--messages` | 系統上限在哪 | 不是日常壓力測試 |
 
-`high` 是 1 msg/s（60 則/分），已高於 2026-12-11 實測的 4.1 則/分與 60 秒峰值 14；它仍不是容量上限。若要看上限，必須用 CLI 明確覆寫，並同時記錄 TTW 與 ReplyKit 兩端數字。
+`high` 是 1 msg/s（60 則/分），已高於 2026-12-11 實測的 4.1 則/分與 60 秒峰值 14；它仍不是容量上限。若要看上限，使用 capacity 模式內的「進階自訂負載」（rate＋duration／messages）或 CLI 覆寫，並同時記錄 TTW 與 ReplyKit 兩端數字。
 
 ## 兩種目標模式
 
@@ -256,6 +256,7 @@ POST /api/pressure/stop
 - 沒有額外的「啟用壓力測試」開關；登入後只有「開始」與「停止」。
 - 模式切換：`正式容量測試`（預設，使用正式 Socket）與 `測試安全驗證`（使用 `PRESSURE_SOCKET_API`）。
 - 容量模式預設單一正式 endpoint；可切到 `*` 全部正式 endpoint（進階，會影響所有目標）。開始前必須確認目前沒有要保護的正式流量。
+- 容量模式內有收合的「進階自訂負載」：rate＋duration／messages；用來做容量探測，不新增第三個模式或導覽入口。
 - 頁面只顯示兩個前置條件：TikTok 子程序與當前模式的 Socket；MediaCache 只在媒體暖機時使用。
 - 「本次測試內容」會列出該 profile 固定使用的素材檔名、預期 `/media/<hash>.<ext>`、筆數與全部訊息樣本（最多 200 筆，可捲動）。runner 依 JSONL 順序循環，不是從 MediaCache 隨機抽圖；暖機結果會回報每張圖片成功或失敗的名稱。
 - 執行中每 1 秒輸出 `[Progress] sent=… rate=…/s httpOk=… errors=… pending=… results=… elapsed=… last=<testId>`，讓 `/pressure` 與 `/logs?category=pressure` 看得到活動軌跡；頁面日誌只有在新 job 或使用者原本貼底時才自動捲動。

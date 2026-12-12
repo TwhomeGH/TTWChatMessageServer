@@ -9,6 +9,11 @@
         targetMode: 'capacity',
         endpoint: '',
         capacityConfirmed: false,
+        customEnabled: false,
+        customRate: 1,
+        customDuration: 60,
+        customMessages: 100,
+        customLimitMode: 'duration',
         modesRendered: undefined,
         targetRendered: undefined,
         preview: null,
@@ -93,12 +98,104 @@
         }));
     }
 
+    function selectedProfile() {
+        return state.options?.profiles?.find(item => item.id === state.selected) || null;
+    }
+
+    function customLoadReady() {
+        if (!state.customEnabled) return true;
+        const rate = Number(state.customRate);
+        const limit = Number(state.customLimitMode === 'duration' ? state.customDuration : state.customMessages);
+        return Number.isFinite(rate) && rate >= 0 && Number.isFinite(limit) && limit > 0;
+    }
+
+    function enableCustomLoad() {
+        const profile = selectedProfile();
+        state.customEnabled = true;
+        state.customRate = Number(profile?.rate) || 1;
+        if (profile?.messages != null) {
+            state.customLimitMode = 'messages';
+            state.customMessages = profile.messages;
+            state.customDuration = 60;
+        } else {
+            state.customLimitMode = 'duration';
+            state.customDuration = profile?.duration ?? 60;
+            state.customMessages = 100;
+        }
+    }
+
+    function renderCustomLoad(running) {
+        const details = document.createElement('details');
+        details.className = 'pressure-custom';
+        details.open = state.customEnabled;
+        const summary = document.createElement('summary');
+        summary.textContent = '進階自訂負載';
+        details.appendChild(summary);
+
+        const enable = document.createElement('label');
+        const enabled = document.createElement('input');
+        enabled.type = 'checkbox';
+        enabled.checked = state.customEnabled;
+        enabled.disabled = running;
+        enabled.addEventListener('change', () => {
+            if (enabled.checked) enableCustomLoad();
+            else state.customEnabled = false;
+            state.targetRendered = undefined;
+            render();
+        });
+        enable.append(enabled, document.createTextNode('啟用自訂（不使用 profile 的固定速率）'));
+        details.appendChild(enable);
+
+        const row = document.createElement('div');
+        row.className = 'pressure-custom-row';
+        const rateLabel = document.createElement('label');
+        rateLabel.textContent = 'rate';
+        const rate = document.createElement('input');
+        rate.type = 'number';
+        rate.min = '0';
+        rate.step = '0.1';
+        rate.value = String(state.customRate);
+        rate.disabled = running || !state.customEnabled;
+        rate.addEventListener('input', () => { state.customRate = rate.value; updateStartButton(); });
+        rateLabel.appendChild(rate);
+
+        const mode = document.createElement('select');
+        mode.disabled = running || !state.customEnabled;
+        for (const [value, label] of [['duration', '持續秒數'], ['messages', '總筆數']]) {
+            const option = document.createElement('option');
+            option.value = value;
+            option.textContent = label;
+            option.selected = state.customLimitMode === value;
+            mode.appendChild(option);
+        }
+        const limit = document.createElement('input');
+        limit.type = 'number';
+        limit.min = '1';
+        limit.step = '1';
+        limit.value = String(state.customLimitMode === 'duration' ? state.customDuration : state.customMessages);
+        limit.disabled = running || !state.customEnabled;
+        mode.addEventListener('change', () => {
+            state.customLimitMode = mode.value;
+            limit.value = String(state.customLimitMode === 'duration' ? state.customDuration : state.customMessages);
+            updateStartButton();
+        });
+        limit.addEventListener('input', () => {
+            if (state.customLimitMode === 'duration') state.customDuration = limit.value;
+            else state.customMessages = limit.value;
+            updateStartButton();
+        });
+        row.append(rateLabel, mode, limit);
+        details.appendChild(row);
+        return details;
+    }
+
     function renderTarget() {
         const isCapacity = state.targetMode === 'capacity';
         const targets = productionTargets();
+        const running = state.job?.status === 'running';
         const rendered = JSON.stringify({
-            mode: state.targetMode, endpoint: state.endpoint,
-            targets, confirmed: state.capacityConfirmed, running: state.job?.status === 'running'
+            mode: state.targetMode, targets, running,
+            customEnabled: state.customEnabled
         });
         if (state.targetRendered === rendered) return;
         state.targetRendered = rendered;
@@ -111,7 +208,7 @@
         const label = document.createElement('label');
         label.textContent = '正式目標';
         const select = document.createElement('select');
-        select.disabled = state.job?.status === 'running';
+        select.disabled = running;
         for (const target of targets) {
             const option = document.createElement('option');
             option.value = target;
@@ -124,17 +221,17 @@
         all.textContent = '全部正式 Socket（進階）';
         all.selected = state.endpoint === '*';
         select.appendChild(all);
-        select.addEventListener('change', () => { state.endpoint = select.value; state.targetRendered = undefined; render(); });
+        select.addEventListener('change', () => { state.endpoint = select.value; updateStartButton(); });
         label.appendChild(select);
 
         const confirm = document.createElement('label');
         const checkbox = document.createElement('input');
         checkbox.type = 'checkbox';
         checkbox.checked = state.capacityConfirmed;
-        checkbox.disabled = state.job?.status === 'running';
-        checkbox.addEventListener('change', () => { state.capacityConfirmed = checkbox.checked; state.targetRendered = undefined; render(); });
+        checkbox.disabled = running;
+        checkbox.addEventListener('change', () => { state.capacityConfirmed = checkbox.checked; updateStartButton(); });
         confirm.append(checkbox, document.createTextNode('我確認目前沒有要保護的正式流量'));
-        el('targetConfig').replaceChildren(label, confirm);
+        el('targetConfig').replaceChildren(label, confirm, renderCustomLoad(running));
     }
 
     function renderPrerequisites() {
@@ -344,6 +441,21 @@
         if (el('resultHint').textContent !== hint) el('resultHint').textContent = hint;
     }
 
+    function updateStartButton() {
+        const running = state.job?.status === 'running';
+        const prereq = state.options?.prerequisites || {};
+        const capacityReady = prereq.productionSocket?.enabled === true
+            && (prereq.productionSocket?.targets || []).length > 0
+            && state.capacityConfirmed === true
+            && customLoadReady();
+        const verifyReady = prereq.pressureSocket?.configured === true;
+        const ready = prereq.tiktok === true
+            && (state.targetMode === 'capacity' ? capacityReady : verifyReady);
+        el('start').disabled = state.busy || running || !ready;
+        el('start').textContent = state.targetMode === 'capacity' ? '開始容量測試' : '開始安全驗證';
+        el('stop').disabled = state.busy || !running;
+    }
+
     function render() {
         renderModes();
         renderTarget();
@@ -352,17 +464,7 @@
         renderPreview();
         renderState();
         renderResult();
-        const running = state.job?.status === 'running';
-        const prereq = state.options?.prerequisites || {};
-        const capacityReady = prereq.productionSocket?.enabled === true
-            && (prereq.productionSocket?.targets || []).length > 0
-            && state.capacityConfirmed === true;
-        const verifyReady = prereq.pressureSocket?.configured === true;
-        const ready = prereq.tiktok === true
-            && (state.targetMode === 'capacity' ? capacityReady : verifyReady);
-        el('start').disabled = state.busy || running || !ready;
-        el('start').textContent = state.targetMode === 'capacity' ? '開始容量測試' : '開始安全驗證';
-        el('stop').disabled = state.busy || !running;
+        updateStartButton();
     }
 
     async function loadOptions() {
@@ -420,6 +522,14 @@
                 targetMode: state.targetMode,
                 ...(state.targetMode === 'capacity'
                     ? { endpoint: state.endpoint || productionTargets()[0] || '', capacityConfirmed: state.capacityConfirmed }
+                    : {}),
+                ...(state.targetMode === 'capacity' && state.customEnabled
+                    ? {
+                        rate: Number(state.customRate),
+                        ...(state.customLimitMode === 'duration'
+                            ? { duration: Number(state.customDuration) }
+                            : { messages: Number(state.customMessages) })
+                    }
                     : {})
             };
             const data = await api('/api/pressure/start', body);

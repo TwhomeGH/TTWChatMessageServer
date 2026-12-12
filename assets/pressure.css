@@ -146,6 +146,49 @@
     height: 16px;
 }
 
+.pressure-custom {
+    flex-basis: 100%;
+    padding: 9px 10px;
+    border: 1px solid #243047;
+    border-radius: 8px;
+    background: #0b1220;
+}
+
+.pressure-custom summary {
+    cursor: pointer;
+    color: #93c5fd;
+    font-size: 12px;
+}
+
+.pressure-custom > label {
+    margin-top: 8px;
+}
+
+.pressure-custom-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-top: 8px;
+}
+
+.pressure-custom-row input[type="number"] {
+    width: 92px;
+    padding: 5px 7px;
+    border: 1px solid #334155;
+    border-radius: 6px;
+    background: #0f172a;
+    color: #e2e8f0;
+}
+
+.pressure-custom-row select {
+    padding: 5px 7px;
+    border: 1px solid #334155;
+    border-radius: 6px;
+    background: #0f172a;
+    color: #e2e8f0;
+}
+
 .pressure-prereq {
     display: flex;
     flex-wrap: wrap;
