@@ -173,6 +173,16 @@ python ReplyKit/Scripts/diagnostic_viewer.py "E:\Video5\crash-symbols\diagnostic
 
 原始文字不包含頁面上的 UI 狀態或統計卡；那些在 JSON 的 `summary` 與 `filters`。
 
+### 清空目前日誌
+
+記憶體中的應用日誌會持續累積；匯出是當下快照，不會自動移除舊資料。需要重新開始一段區間時，按「清空目前日誌」或呼叫：
+
+```text
+POST /api/diagnostics/clear
+```
+
+會清空應用日誌緩衝與 `logsReceived`／`logsDropped` 計數，保留帶外 diagnostic（Log I/O）摘要。已下載的 JSON／原始文字檔不受影響；清空後的新訊息仍會照常寫入緩衝。
+
 ## Log I/O 是什麼
 
 頁面上的 **Log I/O** 卡片專指 `type:"diagnostic"`、`subsystem:"logio"` 的摘要，也就是應用程式**寫入 log 檔失敗**的次數與最後錯誤，不是 socket 外部日誌。

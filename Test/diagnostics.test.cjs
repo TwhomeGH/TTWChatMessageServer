@@ -155,6 +155,25 @@ test('診斷 API 接受時間排序與收到時間範圍參數', async () => {
     assert.deepEqual(response.body.logs.map(line => line.body), ['second']);
 });
 
+test('清空應用日誌會重置緩衝與計數，保留帶外 diagnostic', () => {
+    const store = new DiagnosticsStore();
+    store.ingestLogs([
+        { time: '1', title: 'Capture', body: 'first' },
+        { time: '2', title: 'Capture', body: 'second' }
+    ]);
+    store.ingestDiagnostic({ type: 'diagnostic', subsystem: 'logio', source: 'extension', count: 3 });
+    const cleared = store.clearLogs();
+    assert.equal(cleared.cleared, 2);
+    const snapshot = store.snapshot();
+    assert.equal(snapshot.logs.length, 0);
+    assert.equal(snapshot.total, 0);
+    assert.equal(snapshot.stats.bufferedLogs, 0);
+    assert.equal(snapshot.stats.logsReceived, 0);
+    assert.equal(snapshot.stats.logsDropped, 0);
+    assert.equal(snapshot.diagnostics.length, 1);
+    assert.equal(snapshot.summary.total, 0);
+});
+
 test('診斷匯出提供結構化 JSON 與 ReplyKit viewer 可讀的原始文字', async () => {
     const store = new DiagnosticsStore();
     store.ingestLogs([
@@ -186,6 +205,35 @@ test('診斷匯出提供結構化 JSON 與 ReplyKit viewer 可讀的原始文字
     assert.match(raw.headers['content-disposition'], /diagnostic-.*\.txt/);
     assert.match(raw.body, /^2026\/12\/13 03:00:00: \[Pressure\] first line continued run=abc$/m);
     assert.match(raw.body, /^2026\/12\/13 03:00:01: \[Pressure\] second line$/m);
+});
+
+test('診斷清空 API 需 POST、需授權，清空後快照為空', async () => {
+    const store = new DiagnosticsStore();
+    store.ingestLogs([
+        { title: 'Capture', body: 'first' },
+        { title: 'Capture', body: 'second' }
+    ]);
+    const routes = createDiagnosticsRoutes(store);
+    const local = { remoteAddress: '127.0.0.1' };
+
+    assert.equal((await request(routes.serveApi, {
+        url: '/api/diagnostics/clear', method: 'GET', socket: local
+    })).status, 405);
+    assert.equal((await request(routes.serveApi, {
+        url: '/api/diagnostics/clear', method: 'POST', socket: { remoteAddress: '192.168.0.50' }
+    })).status, 401);
+
+    const cleared = await request(routes.serveApi, {
+        url: '/api/diagnostics/clear', method: 'POST', socket: local
+    });
+    assert.equal(cleared.status, 200);
+    assert.equal(cleared.body.ok, true);
+    assert.equal(cleared.body.cleared, 2);
+    const snapshot = await request(routes.serveApi, {
+        url: '/api/diagnostics', method: 'GET', socket: local
+    });
+    assert.equal(snapshot.body.logs.length, 0);
+    assert.equal(snapshot.body.total, 0);
 });
 
 test('診斷匯出需要登入；未授權不產生檔案', async () => {

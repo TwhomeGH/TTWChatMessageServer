@@ -101,6 +101,16 @@ body {
     font-size: 12px;
 }
 
+.diag-danger {
+    border-color: #7f1d1d;
+    color: #fecaca;
+}
+
+.diag-danger:hover {
+    border-color: #b91c1c;
+    color: #fff1f2;
+}
+
 .diag-toggle {
     display: inline-flex;
     align-items: center;

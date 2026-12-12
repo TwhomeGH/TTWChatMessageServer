@@ -64,6 +64,16 @@ class DiagnosticsStore {
         return { accepted, total: this.logs.length };
     }
 
+    /** 清空目前記憶體中的應用日誌，保留帶外 diagnostic 摘要。 */
+    clearLogs() {
+        const cleared = this.logs.length;
+        this.logs = [];
+        this.stats.logsReceived = 0;
+        this.stats.logsDropped = 0;
+        this.lastReceived = this.recentDiagnostics[0]?.receivedAt || null;
+        return { cleared };
+    }
+
     /** 帶外 logio／diagnostic；只保留每個 subsystem/source 的最新摘要。 */
     ingestDiagnostic(payload) {
         if (!payload || typeof payload !== 'object') return false;

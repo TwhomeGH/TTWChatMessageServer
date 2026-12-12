@@ -115,9 +115,19 @@ function createDiagnosticsRoutes(store, { token = '', socketClient = null, resol
     function serveApi(req, res, authorized = false) {
         const url = new URL(req.url, 'http://localhost');
         const isExport = url.pathname === '/api/diagnostics/export';
-        if (!isExport && url.pathname !== '/api/diagnostics') return false;
+        const isClear = url.pathname === '/api/diagnostics/clear';
+        if (!isExport && !isClear && url.pathname !== '/api/diagnostics') return false;
         if (!authorized && !authorizedRead(req) && !authorizedLocal(req)) {
             json(res, 401, { ok: false, code: 'AUTH_REQUIRED', error: '請先登入，或提供 DIAGNOSTICS_TOKEN' });
+            return true;
+        }
+        if (isClear) {
+            if (req.method !== 'POST') {
+                json(res, 405, { ok: false, error: '只支援 POST' });
+                return true;
+            }
+            const result = store.clearLogs();
+            json(res, 200, { ok: true, ...result });
             return true;
         }
         if (req.method !== 'GET') {

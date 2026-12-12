@@ -1,5 +1,29 @@
 # ChangeHistory
 
+## 2026.12.13 應用診斷清空目前日誌
+
+**類型**: 功能 · **檔案**: `DiagnosticsRoutes.cjs`、`ScriptLib/diagnostics/store.cjs`、`diagnostics.html`、`assets/diagnostics.js`、`assets/diagnostics.css`、`Test/diagnostics.test.cjs`、`Test/diagnostics_ui.cjs`、`Docs/DIAGNOSTICS.md`、`Docs/TEST_FILES_REFERENCE.md`
+
+### 原因
+
+診斷日誌只存在記憶體，匯出是當下快照；沒有清空入口時，下次匯出會重複帶入同一段區間。
+
+### 修改
+
+- 新增 `POST /api/diagnostics/clear`，清空應用日誌緩衝與 `logsReceived`／`logsDropped` 計數。
+- 保留帶外 `diagnostic`（Log I/O）摘要，不清除診斷卡片。
+- 頁面工具列新增「清空目前日誌」，需確認後才送出。
+- 匯出後的檔案不受清空影響；清空後新訊息仍照常寫入。
+- API 授權與診斷讀取相同：主服務登入、本機來源或 `DIAGNOSTICS_TOKEN`。
+
+### 驗證
+
+- `node --test Test/diagnostics.test.cjs`：16 項全過。
+- `node Test/diagnostics_ui.cjs`：通過（含確認後清空請求）。
+- `npm run lint`、`npm run check:css` 通過。
+
+---
+
 ## 2026.12.13 應用診斷匯出 JSON 與 ReplyKit 原始文字
 
 **類型**: 功能 · **檔案**: `DiagnosticsRoutes.cjs`、`diagnostics.html`、`assets/diagnostics.js`、`Test/diagnostics.test.cjs`、`Test/diagnostics_ui.cjs`、`Docs/DIAGNOSTICS.md`、`Docs/TEST_FILES_REFERENCE.md`

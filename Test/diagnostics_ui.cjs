@@ -12,6 +12,7 @@ async function main() {
     const socketPosts = [];
     const diagnosticRequests = [];
     const exportRequests = [];
+    const clearRequests = [];
     const server = http.createServer((req, res) => {
         const url = new URL(req.url, 'http://127.0.0.1');
         if (url.pathname === '/diagnostics') {
@@ -40,6 +41,12 @@ async function main() {
                 ok: true, enabled: false, host: '', port: 9322, state: 'off', subscribed: false,
                 defaults: { host: '192.168.0.242', port: 9322 }
             }));
+            return;
+        }
+        if (url.pathname === '/api/diagnostics/clear') {
+            clearRequests.push(req.method);
+            res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+            res.end(JSON.stringify({ ok: true, cleared: 2 }));
             return;
         }
         if (url.pathname === '/api/diagnostics/export') {
@@ -168,6 +175,11 @@ async function main() {
         assert.equal(exportRequests.some(item => item.includes('format=raw')), true, '應可匯出原始文字');
         assert.equal(exportRequests.some(item => item.includes('format=json')), true, '應可匯出 JSON');
         assert.equal(exportRequests.every(item => item.includes('context=0')), true, '匯出只包含符合篩選的完整結果，不混入上下文列');
+
+        page.on('dialog', dialog => dialog.accept());
+        await page.click('#diagClear');
+        await new Promise(resolve => setTimeout(resolve, 120));
+        assert.deepEqual(clearRequests, ['POST']);
 
         const geometry = await page.evaluate(() => {
             const box = selector => document.querySelector(selector).getBoundingClientRect();

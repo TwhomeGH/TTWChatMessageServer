@@ -27,6 +27,7 @@
     const reset = $('diagReset');
     const exportJson = $('diagExportJson');
     const exportRaw = $('diagExportRaw');
+    const clearButton = $('diagClear');
     const socketEnabled = $('diagSocketEnabled');
     const socketApply = $('diagSocketApply');
     const socketStatus = $('diagSocketStatus');
@@ -397,6 +398,29 @@
         }
     }
 
+    async function clearLogs() {
+        if (!window.confirm('清空目前記憶體中的診斷日誌？已下載的檔案不受影響。')) return;
+        try {
+            const response = await fetch('/api/diagnostics/clear', { method: 'POST', cache: 'no-store' });
+            if (response.status === 401) {
+                showCallout('清空日誌需要主服務登入。', '/login?redirect=' + encodeURIComponent('/diagnostics'));
+                return;
+            }
+            if (!response.ok) throw new Error('HTTP ' + response.status);
+            const data = await response.json();
+            if (!data.ok) throw new Error(data.error || '清空失敗');
+            state.logs = [];
+            state.summary = null;
+            state.total = 0;
+            state.hasMore = false;
+            render();
+            await load();
+            statusEl.textContent = `已清空 ${Number(data.cleared) || 0} 筆應用日誌。`;
+        } catch (error) {
+            showCallout('清空診斷日誌失敗：' + error.message, null);
+        }
+    }
+
     async function exportLogs(format) {
         const params = new URLSearchParams({
             format,
@@ -598,6 +622,7 @@
     moreEl.addEventListener('click', () => load(true));
     exportJson.addEventListener('click', () => exportLogs('json'));
     exportRaw.addEventListener('click', () => exportLogs('raw'));
+    clearButton.addEventListener('click', clearLogs);
     socketApply.addEventListener('click', applySocketSubscription);
     socketEnabled.addEventListener('change', () => { socketDirty = true; });
     document.addEventListener('visibilitychange', () => {
