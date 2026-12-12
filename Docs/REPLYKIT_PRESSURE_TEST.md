@@ -1,8 +1,8 @@
-# ReplyKit Socket 高壓力實機驗收需求
+# ReplyKit Socket 負載與壓力實機驗收需求
 
 ## 目的
 
-ReplyKit 目前缺少可重複的 Socket 高壓力實機測試。既有聊天訊息多為低頻、單筆、人工觸發，無法回答：
+ReplyKit 目前缺少可重複的 Socket 負載與壓力實機測試。既有聊天訊息多為低頻、單筆、人工觸發，無法回答：
 
 - 高頻聊天時，ReplyKit `SocketServer` 是否會卡住、漏訊息或拖慢主執行緒。
 - 頭像／圖片／表情／長文字混合時，MediaCache、PiP、圖片解碼與 TTS 是否會放大延遲。
@@ -10,6 +10,20 @@ ReplyKit 目前缺少可重複的 Socket 高壓力實機測試。既有聊天訊
 - 連線中斷後，TTW 重連與 ReplyKit listener／handshake 是否能恢復。
 
 這份文件是交給 `TTWChatMessageServer` 的需求說明。所有壓力測試都固定走 raw `/api/socket/test`，不經 `/chat`；流程測試仍由 `/monitor` 的測試訊息負責，兩者不要混用。
+
+## 測試分層
+
+profile 刻意分成不同層級，避免把「真實頻率」和「容量上限」混成同一個結論：
+
+| 層級 | profile | 能回答 | 不能宣稱 |
+| --- | --- | --- | --- |
+| 真實基線 | `baseline`、`sustained` | 日常聊天頻率下是否穩定 | 不是壓力容量 |
+| 高於常態 | `high` | 短時間高於實際頻率時是否可觀測 | 不是正式流量預估 |
+| 短暫突發 | `burst` | 短叢發是否造成佇列背壓 | 不是持續高頻 |
+| 邊界／重連 | `boundary`、`reconnect` | 單筆上限與斷線恢復 | 不是吞吐量 |
+| 容量探測 | CLI 自訂 `--rate`／`--messages` | 系統上限在哪 | 不是日常壓力測試 |
+
+`high` 是 1 msg/s（60 則/分），已高於 2026-12-11 實測的 4.1 則/分與 60 秒峰值 14；它仍不是容量上限。若要看上限，必須用 CLI 明確覆寫，並同時記錄 TTW 與 ReplyKit 兩端數字。
 
 ## 兩種目標模式
 
@@ -185,7 +199,7 @@ node scripts/replykit-pressure.mjs \
 | `high` | raw | 1 msg/s（60 則/分）× 120s | 高於常態但仍可觀測 |
 | `ad` | raw | 4 筆 × 1 msg/s | AdOverlay 單獨驗證；廣告不是爆量聊天 |
 | `burst` | raw | 20 筆 × 4 msg/s（約 5 秒） | 短暫突發，不是一次 500 筆 |
-| `boundary` | raw | 接近 256 KiB／1 MiB 邊界 | 大訊息、圖片、長文字 |
+| `boundary` | raw | 8 筆；最大 padding 200,000 bytes | 接近單筆 256 KiB 上限；1 MiB 是 TTW 佇列總量 |
 | `reconnect` | raw | 送 30 秒後中斷連線／重啟 | 重連與 listener 恢復 |
 
 注意：TTW 本身有待送佇列：
@@ -194,6 +208,8 @@ node scripts/replykit-pressure.mjs \
 Node.js：最多 200 筆、合計 1 MiB、30 秒有效
 單筆 JSON：最多 256 KiB
 ```
+
+`boundary` 測的是**單筆**接近 256 KiB；1 MiB 是 TTW 待送佇列的**合計**上限，不是單筆訊息大小。
 
 如果測試速率超過這個上限，先丟棄的是 TTW 佇列，不是 ReplyKit。`high`／`burst` 必須同時記錄 TTW `[Socket] queued=… dropped=…`，否則不能把結果解讀成 ReplyKit 的問題。
 
@@ -211,15 +227,15 @@ Test/replykit_pressure.test.mjs
 執行範例：
 
 ```bash
-# 一般聊天基線（不需要登入 token）
-node scripts/replykit-pressure.mjs --profile baseline --messages 3 --rate 1
+# 一般聊天基線（仍需主服務登入 cookie）
+node scripts/replykit-pressure.mjs --profile baseline --messages 3 --rate 1 --token "<authToken>"
 
 # 測試 Socket；需要主服務登入 cookie 與 PRESSURE_SOCKET_API
 node scripts/replykit-pressure.mjs --profile high --mode raw --token "<authToken>"
 
-# 邊界／爆量
-node scripts/replykit-pressure.mjs --profile boundary
-node scripts/replykit-pressure.mjs --profile burst
+# 邊界／爆量（同樣需要登入與 PRESSURE_SOCKET_API）
+node scripts/replykit-pressure.mjs --profile boundary --token "<authToken>"
+node scripts/replykit-pressure.mjs --profile burst --token "<authToken>"
 ```
 
 `manifest.json` 的 `sourceUrl` 使用本 repo 的 jsDelivr 公開路徑；runner 依 `MEDIA_BASE_URL`（或自動偵測區網 IP）解析出預期 `/media/<hash>.<ext>`，不把 `127.0.0.1` 寫進給 ReplyKit 的 URL。媒體 profile 預設會先暖機，確認圖片已進 MediaCache 再開始計時；可用 `--no-warmup` 跳過。
